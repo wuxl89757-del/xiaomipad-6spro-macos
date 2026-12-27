@@ -280,7 +280,7 @@ def make_busybox(cache, work, root):
     command(['make', 'allnoconfig'], source)
     # Build a new minimal binary: there is no shell, dd, mount, fsck, mkfs, swap,
     # reboot, flash, partitioner or disk-writing applet hiding behind a multicall binary.
-    yes = {'STATIC', 'LONG_OPTS', 'FEATURE_DEVPTS', 'FEATURE_PIDFILE', 'IP', 'IPADDR', 'IPLINK',
+    yes = {'BUSYBOX', 'STATIC', 'LONG_OPTS', 'FEATURE_DEVPTS', 'FEATURE_PIDFILE', 'IP', 'IPADDR', 'IPLINK',
            'IPROUTE', 'FEATURE_IP_ADDRESS', 'FEATURE_IP_LINK', 'FEATURE_IP_ROUTE',
            'MODPROBE', 'FEATURE_MODUTILS_ALIAS', 'FEATURE_MODUTILS_SYMBOLS', 'UDHCPC',
            'FEATURE_UDHCPC_ARPING', 'FEATURE_UDHCP_RFC3397', 'FEATURE_UDHCP_8021Q',
@@ -288,8 +288,19 @@ def make_busybox(cache, work, root):
     config = (source / '.config').read_text()
     for symbol in yes:
         config = re.sub(r'^(?:# )?CONFIG_' + symbol + r'(?:=.*| is not set)$', 'CONFIG_' + symbol + '=y', config, flags=re.M)
+    # CONFIG_BUSYBOX is the help/--list dispatcher, not an extra operational
+    # applet. Its newly visible default-y command surfaces remain explicitly off.
+    no = {'FEATURE_INSTALLER', 'FEATURE_SHOW_SCRIPT'}
+    for symbol in no:
+        pattern = r'^(?:# )?CONFIG_' + symbol + r'(?:=.*| is not set)$'
+        config, count = re.subn(pattern, '# CONFIG_' + symbol + ' is not set', config, flags=re.M)
+        if not count:
+            config += '\n# CONFIG_' + symbol + ' is not set\n'
     (source / '.config').write_text(config)
     subprocess.run(['make', 'oldconfig'], cwd=source, input='\n' * 10000, text=True, check=True)
+    final_config = (source / '.config').read_text()
+    if 'CONFIG_BUSYBOX=y\n' not in final_config or any('CONFIG_' + symbol + '=y\n' in final_config for symbol in no):
+        raise ValueError('BusyBox list dispatcher missing or optional command surface enabled')
     command(['make', '-j4', 'busybox'], source)
     binary = source / 'busybox'
     applets = subprocess.check_output([binary, '--list'], text=True).split()
