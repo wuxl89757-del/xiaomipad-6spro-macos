@@ -107,7 +107,7 @@ class TouchSources(unittest.TestCase):
              contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(runner.main(), 0)
         compiled = [command for command in commands if command[0] == "assembly-only-cc"]
-        self.assertEqual(len(compiled), 4)
+        self.assertEqual(len(compiled), 5)
         core = next(command for command in compiled if str(ROOT / "touch/upstream/Test/touch-core.c") in command)
         self.assertEqual(core[-1], "-lm")
         self.assertLess(core.index(str(ROOT / "touch/upstream/NvtTouchCore.c")), core.index("-lm"))

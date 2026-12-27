@@ -25,6 +25,12 @@ SPMI 采样头文件和采样/过滤/按键映射代码不改；仅移除控制�
 触控扩展从固定 `ShengNovatekTouch` 提交 `3a7a0be1334fbebaea5081400e2d5481de4a26b4` 导入纯协议和核心源码；原始 Apache-2.0 `LICENSE` 与 `NOTICE` 保留在 `preview/touch/upstream/`，精确来源及文件哈希见 `preview/touch/ORIGIN.toml`，并写入镜像清单。
 控制器固件输入单独来自固定设备源码中的 `firmware/novatek/novatek_nt36532_n81a_fw_csot.bin`，245760 字节 / SHA256 `750508bb4d75472d35ce5852ec8470d66afa6bf4a4274c136b3759034260ef59`。该二进制不作为本仓库源文件提交；构建在 `.build/` 生成确定性头文件，暂存前重新生成并逐字节比对。
 触控仅链接进现有最后一个 DXE：模块白名单仍为 SEC 加 11 个 DXE，原始绘图代码及其哈希不改，没有新增文件系统、变量、外部镜像或联网模块。
-按键硬件基线 `80b9914` / CI run `52108030699` 已由用户确认；新触控行为与独立 Linux 联网诊断尚需各自的构建和实机证据。
+按键硬件基线 `80b9914` / CI run `52108030699` 已由用户确认。GPIO 触控镜像 `ee9fd37` 虽通过 C/AArch64 CI，用户实机结果为 `Touch Failed 4/0 (-110)`，不能记为触控成功。
+
+新 SE-DMA 候选以核心 `24d4779e28a6536f18d42bdcb1ea5ce8f5a09009` 实际 `drivers/QcomGeniSpi` gitlink `d73c35bae52f2404477c352239920ca5df8fba01` 为依据；同核心 `components.toml` 的 `eac47baefe6a5d2368a70351e6ad1b6361bedbe2` 是较旧目录值，不用于本候选。
+目标 `57c1065:package/SmmuBypass.h` 与 d73 的原始源码/许可证保存在 `preview/touch/dma-source/`；`preview/touch/DMA_ORIGIN.toml` 单独记录新输入，原有 12 个触控输入哈希保持不变。
+编译的 `ShengTouchDma*` 是经过修改的严格 DMA 端口，原始 `GeniSpi.c` 仅作来源参考。构建清单分别记录原始输入与修改后编译文件的哈希，并附带 d73、目标与 Apache 许可证通知。
+暂存仅在固定 MemoryMapLib 中补充四个 GCC 4 KiB 设备页，原有 78 个区域与动态内存逻辑不改；容量头和 ARM 表零终止消费代码也纳入固定锚点。已有 ARM CacheMaintenanceLib 映射保留，无安全库替换或新增 DXE。
+新 DMA 触控、重绘修正与独立 Linux 联网诊断仍需各自的 CI 和实机证据。
 
 Actions 的 checkout 与 upload-artifact 均使用经官方公开 Git ref 验证的完整 commit SHA；没有 release、凭据、账户或设备自动化。

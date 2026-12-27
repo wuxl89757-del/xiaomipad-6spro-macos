@@ -42,7 +42,8 @@ class StagingTests(unittest.TestCase):
         security = self.tree / 'Silicon/Silicium/SiliciumPkg/SiliciumPkg.dsc.inc'
         old_libraries = security.read_text().split('[Components]')[0]
         report = stage.stage(self.tree, self.preview, ROOT / 'upstream-anchors.json')
-        self.assertEqual(memory.read_bytes(), old_memory)
+        without_gcc = re.sub(r'^  \{"GCC touch [^\n]+\n', '', memory.read_text(), flags=re.M)
+        self.assertEqual(without_gcc, old_memory.decode())
         self.assertEqual(security.read_text().split('[Components]')[0], old_libraries)
         self.assertEqual(report['dxe_modules'][-1], 'shengPkg/ShengPickerPreview/ShengPickerPreviewDxe.inf')
         self.assertEqual(len(report['dxe_modules']), 11)
@@ -64,6 +65,75 @@ class StagingTests(unittest.TestCase):
             stage.stage(self.tree, self.preview, ROOT / 'upstream-anchors.json')
         self.assertEqual(dsc.read_bytes(), before)
         self.assertFalse((self.tree / 'Platforms/Xiaomi/shengPkg/ShengPickerPreview').exists())
+
+    def test_gcc_pages_are_effective_device_mappings_with_terminator_capacity(self):
+        stage = module('stage_preview')
+        path = self.tree / 'Platforms/Xiaomi/shengPkg/Library/MemoryMapLib/MemoryMapLib.c'
+        before = path.read_text()
+        stage.stage(self.tree, self.preview, ROOT / 'upstream-anchors.json')
+        after = path.read_text()
+        def rows(text):
+            body = text.split('gMemoryDescriptor[] = {', 1)[1].split('\n};', 1)[0]
+            return [tuple(part.strip() for part in row.split(',')) for row in re.findall(r'\{([^{}]+)\}', body)]
+        original, current = rows(before), rows(after)
+        added = [row for row in current if row not in original]
+        effective = sorted((int(row[1], 0), int(row[2], 0), *row[3:]) for row in added)
+        expected = [(base, 0x1000, 'AddDev', 'MMAP_IO', 'UNCACHEABLE', 'MmIO', 'NS_DEVICE')
+                    for base in (0x00100000, 0x00118000, 0x00123000, 0x00152000)]
+        self.assertEqual(effective, expected)
+        self.assertEqual([row for row in current if row not in added], original)
+        # Every unchanged RAM/peripheral descriptor and all dynamic preparation
+        # code survive. The zero-initialized ARM table must retain a terminator.
+        self.assertEqual(len(original), 78)
+        self.assertEqual(len(current), 82)
+        header = (self.tree / 'Silicon/Silicium/SiliciumPkg/Include/Library/MemoryMapLib.h').read_text()
+        capacity = int(re.search(r'#define MAX_ARM_MEMORY_REGION_DESCRIPTOR_COUNT\s+(\d+)', header)[1])
+        self.assertLess(len(current), capacity)
+        for row in added:
+            base, end = int(row[1], 0), int(row[1], 0) + int(row[2], 0)
+            for old in original:
+                if old[1].startswith('0x') and old[2].startswith('0x'):
+                    self.assertFalse(base < int(old[1], 0) + int(old[2], 0) and end > int(old[1], 0))
+        self.assertEqual(after.split('\n};', 1)[1], before.split('\n};', 1)[1])
+
+    def test_descriptor_capacity_drift_is_rejected_before_mutation(self):
+        stage = module('stage_preview')
+        header = self.tree / 'Silicon/Silicium/SiliciumPkg/Include/Library/MemoryMapLib.h'
+        header.write_text(header.read_text().replace('DESCRIPTOR_COUNT 128', 'DESCRIPTOR_COUNT 80'))
+        board = self.tree / 'Platforms/Xiaomi/shengPkg/sheng.dsc'
+        before = board.read_bytes()
+        with self.assertRaisesRegex(ValueError, 'anchor'):
+            stage.stage(self.tree, self.preview, ROOT / 'upstream-anchors.json')
+        self.assertEqual(board.read_bytes(), before)
+
+    def test_final_audit_rejects_memory_region_expansion(self):
+        stage = module('stage_preview')
+        stage.stage(self.tree, self.preview, ROOT / 'upstream-anchors.json')
+        path = self.tree / 'Platforms/Xiaomi/shengPkg/Library/MemoryMapLib/MemoryMapLib.c'
+        path.write_text(path.read_text().replace('"QUP", 0x00800000, 0x00300000', '"QUP", 0x00800000, 0x00400000'))
+        with self.assertRaisesRegex(ValueError, 'memory map'):
+            stage.audit(self.tree)
+
+    def test_dma_canonical_drift_is_rejected_before_mutating_checkout(self):
+        stage = module('stage_preview')
+        shutil.rmtree(self.preview)
+        shutil.copytree(ROOT / 'preview', self.preview, ignore=shutil.ignore_patterns('__pycache__'))
+        canonical = self.preview / 'touch/dma-source/GeniSpi.h'
+        canonical.write_bytes(canonical.read_bytes() + b'\n/* changed canonical input */\n')
+        board = self.tree / 'Platforms/Xiaomi/shengPkg/sheng.dsc'
+        before = board.read_bytes()
+        with self.assertRaisesRegex(ValueError, 'canonical touch/DMA import hash'):
+            stage.stage(self.tree, self.preview, ROOT / 'upstream-anchors.json')
+        self.assertEqual(board.read_bytes(), before)
+
+    def test_final_audit_rejects_cache_library_mapping_drift(self):
+        stage = module('stage_preview')
+        stage.stage(self.tree, self.preview, ROOT / 'upstream-anchors.json')
+        dsc = self.tree / 'Silicon/Silicium/SiliciumPkg/SiliciumPkg.dsc.inc'
+        dsc.write_text(dsc.read_text().replace('CacheMaintenanceLib|ArmPkg/Library/ArmCacheMaintenanceLib/ArmCacheMaintenanceLib.inf',
+                                             'CacheMaintenanceLib|Unsupported/Cache.inf'))
+        with self.assertRaisesRegex(ValueError, 'CacheMaintenanceLib mapping'):
+            stage.audit(self.tree)
 
     def test_final_audit_rejects_new_storage_module(self):
         stage = module('stage_preview')

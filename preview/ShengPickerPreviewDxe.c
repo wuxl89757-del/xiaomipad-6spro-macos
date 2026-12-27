@@ -9,9 +9,13 @@
 #include "PreviewMessages.h"
 #include "ShengTouch.h"
 #include "ShengTouchLogic.h"
+#include <Library/MemoryAllocationLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/TimerLib.h>
 #include <Protocol/SimpleTextIn.h>
+#define SHENG_RENDER_COPY(Destination, Source, Bytes) CopyMem ((Destination), (Source), (Bytes))
+#include "PreviewRender.h"
+#include "PreviewRenderMessages.h"
 
 STATIC UNIXNU_CONFIG              mConfig;
 STATIC UNIXNU_UI                  mUi;
@@ -19,9 +23,22 @@ STATIC struct sheng_preview_state mState;
 STATIC EFI_EVENT                  mProtocolWake;
 STATIC BOOLEAN                    mInputError;
 STATIC BOOLEAN                    mTouchWasDown;
+STATIC EFI_GRAPHICS_OUTPUT_PROTOCOL *mPhysicalGop;
+STATIC EFI_GRAPHICS_OUTPUT_PROTOCOL mRenderGop;
+STATIC UINT32                     mPhysicalMode, mPhysicalWidth, mPhysicalHeight;
+STATIC VOID                       *mFrame;
+STATIC struct sheng_render_layout mFrameLayout;
+STATIC struct sheng_render_schedule mDrawSchedule;
+STATIC struct sheng_preview_state mPresentedState;
+STATIC BOOLEAN                    mFrameAttempted, mOffscreenActive, mBltError, mLiveValid;
+STATIC BOOLEAN                    mObservedHasInput, mObservedInputError;
+STATIC CONST CHAR16               *mFrameStatus;
+STATIC CHAR16                     mDrawnTouchStatus[96];
 
 STATIC_ASSERT (SCAN_UP == 1 && SCAN_DOWN == 2 && SCAN_RIGHT == 3 && SCAN_LEFT == 4,
                "Preview key decoder must match UEFI scan codes");
+STATIC_ASSERT (sizeof (EFI_GRAPHICS_OUTPUT_BLT_PIXEL) == SHENG_RENDER_PIXEL_BYTES,
+               "Preview compositor requires four-byte GOP BLT pixels");
 
 STATIC
 VOID
@@ -50,6 +67,59 @@ ProtocolInstalled (
 }
 
 STATIC
+VOID
+ReleaseFrame (
+  VOID
+  )
+{
+  if (mFrame != NULL)
+    FreePool (mFrame);
+  mFrame = NULL;
+  mOffscreenActive = FALSE;
+}
+
+STATIC
+EFI_STATUS
+EFIAPI
+PreviewBlt (
+  IN EFI_GRAPHICS_OUTPUT_PROTOCOL *This,
+  IN EFI_GRAPHICS_OUTPUT_BLT_PIXEL *Buffer OPTIONAL,
+  IN EFI_GRAPHICS_OUTPUT_BLT_OPERATION Operation,
+  IN UINTN SourceX,
+  IN UINTN SourceY,
+  IN UINTN DestinationX,
+  IN UINTN DestinationY,
+  IN UINTN Width,
+  IN UINTN Height,
+  IN UINTN Delta
+  )
+{
+  EFI_STATUS Status;
+  if (This != &mRenderGop || mPhysicalGop == NULL) {
+    mBltError = TRUE;
+    return EFI_INVALID_PARAMETER;
+  }
+  if (!mOffscreenActive) {
+    Status = mPhysicalGop->Blt (mPhysicalGop, Buffer, Operation, SourceX, SourceY,
+                                DestinationX, DestinationY, Width, Height, Delta);
+  } else {
+    size_t SourceBytes;
+    int Valid = 0;
+    if (Operation == EfiBltVideoFill)
+      Valid = sheng_render_fill (mFrame, mFrameLayout.bytes, &mFrameLayout, Buffer,
+                                 DestinationX, DestinationY, Width, Height);
+    else if (Operation == EfiBltBufferToVideo &&
+             sheng_render_source_bytes (SourceX, SourceY, Width, Height, Delta, &SourceBytes))
+      Valid = sheng_render_copy (mFrame, mFrameLayout.bytes, &mFrameLayout, Buffer, SourceBytes,
+                                 Delta, SourceX, SourceY, DestinationX, DestinationY, Width, Height);
+    Status = Valid ? EFI_SUCCESS : EFI_INVALID_PARAMETER;
+  }
+  if (EFI_ERROR (Status))
+    mBltError = TRUE;
+  return Status;
+}
+
+STATIC
 BOOLEAN
 LocateGraphics (
   VOID
@@ -59,17 +129,43 @@ LocateGraphics (
   EFI_STATUS Status = gBS->LocateProtocol (&gEfiGraphicsOutputProtocolGuid, NULL, (VOID **)&Gop);
   if (EFI_ERROR (Status) || Gop == NULL || Gop->Mode == NULL ||
       Gop->Mode->Info == NULL || Gop->Blt == NULL) {
+    ReleaseFrame ();
+    mPhysicalGop = NULL;
+    mLiveValid = FALSE;
     mUi.Gop = NULL;
     return FALSE;
   }
-
-  mUi.Gop      = Gop;
+  if (Gop != mPhysicalGop || Gop->Mode->Mode != mPhysicalMode ||
+      Gop->Mode->Info->HorizontalResolution != mPhysicalWidth ||
+      Gop->Mode->Info->VerticalResolution != mPhysicalHeight) {
+    ReleaseFrame ();
+    mPhysicalGop = Gop;
+    mPhysicalMode = Gop->Mode->Mode;
+    mPhysicalWidth = Gop->Mode->Info->HorizontalResolution;
+    mPhysicalHeight = Gop->Mode->Info->VerticalResolution;
+    mFrameAttempted = FALSE;
+    mFrameStatus = NULL;
+    mLiveValid = FALSE;
+  }
+  mRenderGop.Blt = PreviewBlt;
+  mRenderGop.Mode = Gop->Mode;
+  mUi.Gop      = &mRenderGop;
   mUi.Width    = Gop->Mode->Info->HorizontalResolution;
   mUi.Height   = Gop->Mode->Info->VerticalResolution;
   mUi.Portrait = mUi.Width < mUi.Height;
-  // Use the mode already selected by sheng. Never program a framebuffer or display register.
+  // Use the mode already selected by sheng. Its physical scanline stride belongs to GOP;
+  // the private BLT buffer is packed and is presented with its own explicit byte Delta.
   UniXNUUiPickerInit (&mConfig, &mUi);
-  return UniXNUUiPickerIsActive (&mUi);
+  if (!UniXNUUiPickerIsActive (&mUi))
+    return FALSE;
+  if (!mFrameAttempted) {
+    mFrameAttempted = TRUE;
+    if (sheng_render_layout_make (mUi.Width, mUi.Height, 0, &mFrameLayout))
+      mFrame = AllocatePool (mFrameLayout.bytes);
+    if (mFrame == NULL)
+      mFrameStatus = SHENG_RENDER_NO_BUFFER;
+  }
+  return TRUE;
 }
 
 STATIC
@@ -87,19 +183,28 @@ LocateInput (
 
 STATIC
 VOID
-DrawPreview (
+DrawContents (
   IN BOOLEAN HasInput,
-  IN BOOLEAN InputError
+  IN BOOLEAN InputError,
+  IN BOOLEAN FullFrame
   )
 {
   CONST CHAR16 *Status;
-  mConfig.Lang = (UINT8)mState.lang;
-  if (!LocateGraphics ())
-    return; // No usable GOP: remain resident and wait, never continue booting.
-
-  UniXNUUiPickerDrawFrame (&mUi, &mConfig);
-  for (UINTN Index = 0; Index < mUi.VisibleRows; ++Index)
-    UniXNUUiPickerDrawEntry (&mUi, &mConfig, Index, Index == mState.selected);
+  CHAR16 Combined[160];
+  if (FullFrame) {
+    UniXNUUiPickerDrawFrame (&mUi, &mConfig);
+    for (UINTN Index = 0; Index < mUi.VisibleRows; ++Index)
+      UniXNUUiPickerDrawEntry (&mUi, &mConfig, Index, Index == mState.selected);
+  } else {
+    // Allocation/presentation fallback: never expose another whole-screen erase.
+    if (mState.selected != mPresentedState.selected) {
+      UniXNUUiPickerDrawEntry (&mUi, &mConfig, mPresentedState.selected, FALSE);
+      UniXNUUiPickerDrawEntry (&mUi, &mConfig, mState.selected, TRUE);
+    }
+    if (mState.lang != mPresentedState.lang)
+      UniXNUUiPickerDrawEntry (&mUi, &mConfig, SHENG_PREVIEW_LANG_SLOT,
+                               mState.selected == SHENG_PREVIEW_LANG_SLOT);
+  }
 
   if (InputError)
     Status = SHENG_PREVIEW_INPUT_ERROR;
@@ -112,10 +217,81 @@ DrawPreview (
   else
     Status = mState.lang ? SHENG_PREVIEW_SELECT_ZH : SHENG_PREVIEW_SELECT_EN;
 
+  if (mFrameStatus != NULL) {
+    UnicodeSPrint (Combined, sizeof (Combined), L"%s / %s", Status, mFrameStatus);
+    Status = Combined;
+  }
   UniXNUUiPickerDrawStatus (&mUi, 0, Status);
   UniXNUUiPickerDrawStatus (&mUi, 1, ShengTouchStatus ());
-  // The notice band is redrawn on every frame and never replaced by an OS acknowledgement.
-  UniXNUUiPickerDrawStatus (&mUi, 2, SHENG_PREVIEW_NOTICE);
+  if (FullFrame)
+    UniXNUUiPickerDrawStatus (&mUi, 2, SHENG_PREVIEW_NOTICE);
+}
+
+STATIC
+BOOLEAN
+DrawPreview (
+  IN BOOLEAN HasInput,
+  IN BOOLEAN InputError
+  )
+{
+  mConfig.Lang = (UINT8)mState.lang;
+  if (!LocateGraphics ())
+    return FALSE;
+  mBltError = FALSE;
+  if (mFrame != NULL) {
+    mOffscreenActive = TRUE;
+    DrawContents (HasInput, InputError, TRUE);
+    mOffscreenActive = FALSE;
+    // Never present a partly composed frame or a frame made for a changed mode.
+    if (mPhysicalGop->Mode == NULL || mPhysicalGop->Mode->Info == NULL ||
+        mPhysicalGop->Mode->Mode != mPhysicalMode ||
+        mPhysicalGop->Mode->Info->HorizontalResolution != mUi.Width ||
+        mPhysicalGop->Mode->Info->VerticalResolution != mUi.Height)
+      return FALSE;
+    EFI_STATUS Status = mBltError ? EFI_INVALID_PARAMETER :
+      mPhysicalGop->Blt (mPhysicalGop, mFrame, EfiBltBufferToVideo, 0, 0, 0, 0,
+                         mUi.Width, mUi.Height, mFrameLayout.stride);
+    if (!EFI_ERROR (Status)) {
+      mLiveValid = TRUE;
+      mPresentedState = mState;
+      StrCpyS (mDrawnTouchStatus, ARRAY_SIZE (mDrawnTouchStatus), ShengTouchStatus ());
+      return TRUE;
+    }
+    // Keep keyboard operation if a full-frame pool/presentation is unavailable.
+    // Retry the offscreen path only after a GOP/mode change, avoiding allocation churn.
+    ReleaseFrame ();
+    mFrameStatus = SHENG_RENDER_DISPLAY_ERROR;
+    mBltError = FALSE;
+  }
+  DrawContents (HasInput, InputError, !mLiveValid);
+  // Even a failing GOP must not cause repeated full clears on retries.
+  mLiveValid = TRUE;
+  if (mBltError)
+    return FALSE;
+  mPresentedState = mState;
+  StrCpyS (mDrawnTouchStatus, ARRAY_SIZE (mDrawnTouchStatus), ShengTouchStatus ());
+  return TRUE;
+}
+
+STATIC
+VOID
+PresentPending (
+  VOID
+  )
+{
+  BOOLEAN HasInput = LocateInput () != NULL;
+  if (HasInput != mObservedHasInput || mInputError != mObservedInputError)
+    sheng_render_request (&mDrawSchedule, SHENG_RENDER_URGENT);
+  mObservedHasInput = HasInput;
+  mObservedInputError = mInputError;
+  sheng_render_discard_unchanged_state (&mDrawSchedule, &mPresentedState, &mState);
+  sheng_render_status_changed (&mDrawSchedule, StrCmp (mDrawnTouchStatus, ShengTouchStatus ()) != 0);
+  UINT64 NowMs = GetTimeInNanoSecond (GetPerformanceCounter ()) / 1000000U;
+  if (sheng_render_due (&mDrawSchedule, NowMs)) {
+    BOOLEAN Success = DrawPreview (HasInput, mInputError);
+    sheng_render_completed (&mDrawSchedule,
+      GetTimeInNanoSecond (GetPerformanceCounter ()) / 1000000U, Success);
+  }
 }
 
 STATIC
@@ -127,7 +303,8 @@ ServicePhysicalKeys (
   EFI_SIMPLE_TEXT_INPUT_PROTOCOL *Input = LocateInput ();
   if (Input == NULL)
     return;
-  // Bounded drain, also called from normal-TPL SPI work. It never polls touch.
+  // Called with CS low by touch SPI. Only drain <=8 keys and change RAM here:
+  // never draw, allocate, present, or re-enter touch from this callback.
   for (UINTN Count = 0; Count < 8; ++Count) {
     EFI_INPUT_KEY Key;
     EFI_STATUS Status = Input->ReadKeyStroke (Input, &Key);
@@ -136,8 +313,10 @@ ServicePhysicalKeys (
     mInputError = EFI_ERROR (Status);
     if (mInputError)
       break;
-    if (sheng_preview_step (&mState, sheng_preview_decode_key (Key.ScanCode, Key.UnicodeChar)))
-      DrawPreview (TRUE, FALSE);
+    struct sheng_preview_state Previous = mState;
+    sheng_preview_step (&mState, sheng_preview_decode_key (Key.ScanCode, Key.UnicodeChar));
+    if (sheng_render_state_changed (&Previous, &mState))
+      sheng_render_request (&mDrawSchedule, SHENG_RENDER_STATE);
   }
 }
 
@@ -178,7 +357,6 @@ ShengPickerPreviewDxeEntry (
   VOID *Registrations[2];
   EFI_GUID *Protocols[2] = { &gEfiGraphicsOutputProtocolGuid, &gEfiSimpleTextInProtocolGuid };
   EFI_STATUS Status;
-  UINT64 LastDrawMs = 0;
   (VOID)ImageHandle;
   (VOID)SystemTable;
 
@@ -193,11 +371,14 @@ ShengPickerPreviewDxeEntry (
   mUi.Mode = UniXNUUiGraphics;
   mUi.Theme = UniXNUThemePicker;
   StrCpyS (mUi.Notice, ARRAY_SIZE (mUi.Notice), SHENG_PREVIEW_NOTICE);
-  DrawPreview (LocateInput () != NULL, FALSE);
+  sheng_render_request (&mDrawSchedule, SHENG_RENDER_URGENT);
+  PresentPending ();
 
   Status = gBS->CreateEvent (0, TPL_APPLICATION, NULL, NULL, &mProtocolWake);
   if (EFI_ERROR (Status)) {
-    DrawPreview (FALSE, TRUE);
+    mInputError = TRUE;
+    sheng_render_request (&mDrawSchedule, SHENG_RENDER_URGENT);
+    PresentPending ();
     HoldPreview ();
   }
 
@@ -206,7 +387,9 @@ ShengPickerPreviewDxeEntry (
     if (!EFI_ERROR (Status))
       Status = gBS->RegisterProtocolNotify (Protocols[Index], NotifyEvents[Index], &Registrations[Index]);
     if (EFI_ERROR (Status)) {
-      DrawPreview (FALSE, TRUE);
+      mInputError = TRUE;
+      sheng_render_request (&mDrawSchedule, SHENG_RENDER_URGENT);
+      PresentPending ();
       HoldPreview ();
     }
   }
@@ -221,8 +404,9 @@ ShengPickerPreviewDxeEntry (
       gBS->CloseEvent (TouchTimer);
     TouchTimer = NULL;
     ShengTouchUnavailable ();
+    sheng_render_request (&mDrawSchedule, SHENG_RENDER_URGENT);
   }
-  DrawPreview (LocateInput () != NULL, mInputError);
+  PresentPending ();
 
   // This is deliberately the last APRIORI DXE. Protocol notifications and the key driver
   // run from Boot Services events; there is no BDS, console connection or OS launch here.
@@ -238,28 +422,26 @@ ShengPickerPreviewDxeEntry (
       Events[EventCount++] = TouchTimer;
     Status = gBS->WaitForEvent (EventCount, Events, &Signalled);
     if (EFI_ERROR (Status)) {
-      DrawPreview (Input != NULL, TRUE);
+      mInputError = TRUE;
+      sheng_render_request (&mDrawSchedule, SHENG_RENDER_URGENT);
+      PresentPending ();
       HoldPreview ();
     }
     if (Signalled == 0) {
-      DrawPreview (Input != NULL, mInputError);
+      sheng_render_request (&mDrawSchedule, SHENG_RENDER_URGENT);
+      PresentPending ();
       continue;
     }
     if (TouchTimer != NULL && Signalled == TimerIndex) {
-      CHAR16 Previous[96];
-      StrCpyS (Previous, ARRAY_SIZE (Previous), ShengTouchStatus ());
       ServicePhysicalKeys ();
       ShengTouchStep (ServicePhysicalKeys);
-      BOOLEAN Changed = ReadTouch ();
-      UINT64 NowMs = GetTimeInNanoSecond (GetPerformanceCounter ()) / 1000000U;
-      if (Changed || StrCmp (Previous, ShengTouchStatus ()) != 0 || NowMs - LastDrawMs >= 1000U) {
-        DrawPreview (LocateInput () != NULL, mInputError);
-        LastDrawMs = NowMs;
-      }
+      if (ReadTouch ())
+        sheng_render_request (&mDrawSchedule, SHENG_RENDER_STATE);
+      // TouchStep has returned and CS is high before any composition/presentation.
+      PresentPending ();
     } else {
       ServicePhysicalKeys ();
-      if (mInputError)
-        DrawPreview (Input != NULL, TRUE);
+      PresentPending ();
     }
   }
 }

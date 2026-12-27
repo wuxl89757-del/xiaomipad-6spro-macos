@@ -27,11 +27,13 @@ def main():
         report['touch_driver_origin'] = tomllib.loads(touch_origin.read_text(encoding='utf-8'))
         report['touch_hardware_tested'] = False
         report['networking_in_firmware'] = False
+    if 'touch_dma' in lock:
+        report['touch_dma_origin'] = tomllib.loads((args.root / lock['touch_dma']['import_manifest']).read_text(encoding='utf-8'))
     notices = [args.root / 'LICENSE', args.root / 'preview/LICENSE']
     notices += sorted((args.root / 'LICENSES').glob('*'))
     notices += sorted((args.root / 'preview/LICENSES').glob('*'))
     notices += [args.root / 'preview/touch/upstream/LICENSE', args.root / 'preview/touch/upstream/NOTICE',
-                args.root / 'preview/touch/target/LICENSE']
+                args.root / 'preview/touch/target/LICENSE', args.root / 'preview/touch/dma-source/LICENSE']
     for name in lock['mu_gitlinks']:
         source = args.build / 'uefi-sheng' / name
         notices += sorted(source.glob('License*')) + sorted(source.glob('LICENSE*'))

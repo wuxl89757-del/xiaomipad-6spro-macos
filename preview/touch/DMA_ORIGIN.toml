@@ -1,0 +1,39 @@
+geni_commit = "d73c35bae52f2404477c352239920ca5df8fba01"
+geni_repository = "https://github.com/UniXNU/QcomGeniSpi"
+target_commit = "57c106525f340cb869d4f6f98501bc7a1fcbc054"
+derivative = "ShengTouchDma.c is a modified strict DMA-only port, not a canonical upstream file."
+
+[[file]]
+path = "touch/dma-source/GeniSpi.c"
+origin = "GeniSpi.c"
+commit = "d73c35bae52f2404477c352239920ca5df8fba01"
+sha256 = "e2e2ced0d1788ba0c07c0d4b11585c5aa10c9cada069c136d52e34f02e9aaffb"
+license = "BSD-2-Clause-Patent"
+
+[[file]]
+path = "touch/dma-source/GeniSpi.h"
+origin = "GeniSpi.h"
+commit = "d73c35bae52f2404477c352239920ca5df8fba01"
+sha256 = "0a3687e58b4830f3c87799bae01d724443f1125566e8c15f8e6012b9acfa6aac"
+license = "BSD-2-Clause-Patent"
+
+[[file]]
+path = "touch/dma-source/LICENSE"
+origin = "LICENSE"
+commit = "d73c35bae52f2404477c352239920ca5df8fba01"
+sha256 = "45e326bc5ca67488a547a30fbb713f1303d2770b3340443ebcf38717a62534f9"
+license = "BSD-2-Clause-Patent"
+
+[[file]]
+path = "touch/dma-source/SmmuBypass.h"
+origin = "package/SmmuBypass.h"
+commit = "57c106525f340cb869d4f6f98501bc7a1fcbc054"
+sha256 = "450f59f9e305e73add8de3e3a7bd1c7f1d155fdd6b1f284b60ec3d4d958e92b8"
+license = "BSD-2-Clause-Patent"
+
+[dma_irq_enable_register_facts]
+repository = "https://github.com/ianchb/sm8550-mainline"
+commit = "87ac0f2347eb433933841e6854950dd90e96e6b2"
+path = "include/linux/soc/qcom/geni-se.h"
+sha256 = "e4bd79c0b3f21dafa1a6f58db8958b811605bec9cf8b6ca92fcfe076dac21a25"
+note = "Register addresses EN/SET/CLR at lines128-145 only; no GPL implementation code copied."

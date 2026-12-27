@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Fail-closed staging of the sheng firmware-only picker profile.
 
-Run only in a disposable pinned checkout. Library/security policy, memory,
-CPU and framebuffer sources are preserved; inherited component lists are
-removed and the small explicit profile is added to the board DSC.
+Run only in a disposable pinned checkout. Library/security policy, CPU,
+framebuffer and existing board regions are preserved. Add only four GCC
+device pages, remove inherited components and add the explicit board profile.
 SPDX-License-Identifier: BSD-2-Clause
 """
 import argparse
@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import tomllib
 
 FIRMWARE_REVISION = 'f8cd5789f33614fabee0901fbb512b050efbaa58'
 BOARD = 'Platforms/Xiaomi/shengPkg'
@@ -21,6 +22,12 @@ KEY = BOARD + '/Drivers/ShengKeyInputDxe'
 PREVIEW = 'shengPkg/ShengPickerPreview/ShengPickerPreviewDxe.inf'
 TOUCH_HEADER = 'generated/ShengTouchFirmware.h'
 TOUCH_FIRMWARE_SHA256 = '750508bb4d75472d35ce5852ec8470d66afa6bf4a4274c136b3759034260ef59'
+MEMORY_MAP = BOARD + '/Library/MemoryMapLib/MemoryMapLib.c'
+MEMORY_LIMIT = 'Silicon/Silicium/SiliciumPkg/Include/Library/MemoryMapLib.h'
+MEMORY_INIT = 'Silicon/Silicium/SiliciumPkg/Library/MemoryInitPeiLib/MemoryInitPei.c'
+GCC_PAGES = (0x00100000, 0x00118000, 0x00123000, 0x00152000)
+GCC_ROWS = ''.join(f'  {{"GCC touch {base:08x}", 0x{base:08X}, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE}},\n'
+                   for base in GCC_PAGES)
 DSCS = [BOARD + '/sheng.dsc', 'Silicon/Qualcomm/KailuaPkg/KailuaPkg.dsc.inc',
         'Silicon/Qualcomm/QcomPkg/QcomPkg.dsc.inc',
         'Silicon/Silicium/SiliciumPkg/SiliciumPkg.dsc.inc']
@@ -86,6 +93,67 @@ def check_sources(directory):
             text = re.sub(r'/\*.*?\*/|//[^\n]*', '', text, flags=re.S)
             if FORBIDDEN.search(text):
                 raise ValueError('forbidden API in active source: ' + str(path))
+
+
+def memory_capacity(text, header, consumer, expected_count):
+    """Reserve a zero ARM translation-table terminator and the dynamic-map guard."""
+    capacity = re.search(r'^#define MAX_ARM_MEMORY_REGION_DESCRIPTOR_COUNT\s+(\d+)$', header, re.M)
+    if capacity is None or int(capacity[1]) != 128:
+        raise ValueError('unexpected memory descriptor capacity')
+    body = text.split('gMemoryDescriptor[] = {\n', 1)[1].split('\n};', 1)[0]
+    count = len(re.findall(r'^\s*\{"', body, re.M))
+    if count != expected_count or count >= int(capacity[1]):
+        raise ValueError('memory descriptor count leaves no checked terminator capacity')
+    if consumer.count('MemoryTable[MAX_ARM_MEMORY_REGION_DESCRIPTOR_COUNT] = {0};') != 1:
+        raise ValueError('ARM memory table zero terminator anchor differs')
+    if text.count('if (*Count >= SHENG_RANGE_LIMIT - 1) { return FALSE; }') != 1:
+        raise ValueError('dynamic memory map capacity guard differs')
+    return {'static_descriptors': count, 'capacity': int(capacity[1]),
+            'static_minimum_zero_slots': int(capacity[1]) - count,
+            'dynamic_descriptor_limit': int(capacity[1]) - 1}
+
+
+def add_gcc_pages(text, header, consumer):
+    memory_capacity(text, header, consumer, 78)
+    anchor = '  {"IPC_ROUTER_TOP", 0x00400000, 0x00100000, AddDev, MMAP_IO, UNCACHEABLE, MmIO, NS_DEVICE},\n'
+    patched = checked_replace(text, anchor, GCC_ROWS + anchor, 'GCC device pages')
+    memory_capacity(patched, header, consumer, 82)
+    return patched
+
+
+def audit_dma_sources(preview):
+    """Verify canonical references and distinguish the compiled modified port."""
+    origin = preview / 'touch/DMA_ORIGIN.toml'
+    if not origin.is_file():
+        return None
+    metadata = tomllib.loads(origin.read_text(encoding='utf-8'))
+    if metadata.get('geni_commit') != 'd73c35bae52f2404477c352239920ca5df8fba01' or metadata.get('target_commit') != '57c106525f340cb869d4f6f98501bc7a1fcbc054':
+        raise ValueError('DMA canonical source pins differ')
+    for path, expected_imports in ((preview / 'touch/ORIGIN.toml', 12), (origin, 4)):
+        facts = tomllib.loads(path.read_text(encoding='utf-8'))
+        if len(facts.get('file', [])) != expected_imports:
+            raise ValueError('canonical touch/DMA import count differs')
+        for entry in facts.get('file', []):
+            source = preview / entry['path']
+            if not source.resolve().is_relative_to(preview.resolve()) or hashlib.sha256(source.read_bytes()).hexdigest() != entry['sha256']:
+                raise ValueError('canonical touch/DMA import hash differs: ' + entry['path'])
+    inf = (preview / 'ShengPickerPreviewDxe.inf').read_text(encoding='utf-8')
+    sources = inf.split('[Sources]', 1)[1].split('[', 1)[0]
+    libs = inf.split('[LibraryClasses]', 1)[1].split('[', 1)[0]
+    if 'touch/dma-source/GeniSpi.c' in sources or 'CacheMaintenanceLib' not in libs:
+        raise ValueError('DMA profile must compile the modified port with CacheMaintenanceLib')
+    compiled = {}
+    for name in ('ShengTouchDma.c', 'ShengTouchDmaUefi.c'):
+        if name not in sources or not (preview / name).is_file():
+            raise ValueError('DMA compiled source is missing: ' + name)
+        compiled[name] = hashlib.sha256((preview / name).read_bytes()).hexdigest()
+    for name in ('ShengTouchDma.h', 'ShengTouchDmaUefi.h', 'ShengTouchResources.h'):
+        if (preview / name).is_file():
+            compiled[name] = hashlib.sha256((preview / name).read_bytes()).hexdigest()
+    return {'geni_source_pin': metadata['geni_commit'], 'target_smmu_pin': metadata['target_commit'],
+            'compiled_modified_source_sha256': compiled,
+            'canonical_geni_source_is_reference_only': True,
+            'cache_library': 'ArmPkg/Library/ArmCacheMaintenanceLib/ArmCacheMaintenanceLib.inf'}
 
 
 def minimal_components():
@@ -170,9 +238,27 @@ def audit(root):
     if TOUCH_HEADER in (preview / 'ShengPickerPreviewDxe.inf').read_text(encoding='utf-8'):
         if not (preview / TOUCH_HEADER).is_file():
             raise ValueError('touch generated header missing from staged sources')
-    return {'dxe_modules': DXE, 'sec_module': SEC, 'storage_modules': [],
+    memory = (root / MEMORY_MAP).read_text(encoding='utf-8')
+    # Reversing exactly the four staged rows must recover the pinned original;
+    # this catches changed qualifiers, extra MMIO regions and all source drift.
+    if memory.count(GCC_ROWS) != 1:
+        raise ValueError('staged GCC mapping rows differ')
+    original = memory.replace(GCC_ROWS, '', 1)
+    if hashlib.sha256(original.encode()).hexdigest() != '9bcab54a47cb95b964c59e0920853c2545de13fc1c8deedd5a0fb19355aee1fd':
+        raise ValueError('staged memory map differs beyond the four GCC pages')
+    memory_report = memory_capacity(memory, (root / MEMORY_LIMIT).read_text(encoding='utf-8'),
+                                    (root / MEMORY_INIT).read_text(encoding='utf-8'), 82)
+    memory_report['gcc_ns_device_pages'] = [hex(base) for base in GCC_PAGES]
+    cache = (root / DSCS[-1]).read_text(encoding='utf-8')
+    if cache.count('CacheMaintenanceLib|ArmPkg/Library/ArmCacheMaintenanceLib/ArmCacheMaintenanceLib.inf') != 1:
+        raise ValueError('CacheMaintenanceLib mapping differs from the pinned ARM ABI')
+    report = {'dxe_modules': DXE, 'sec_module': SEC, 'storage_modules': [], 'memory_map': memory_report,
             'variable_modules': [], 'os_launch': False, 'ram_gb': 16,
             'vendor_hw': 0, 'boot_guard': 0}
+    dma = audit_dma_sources(preview)
+    if dma is not None:
+        report['touch_dma'] = dma
+    return report
 
 
 def verified_touch_header(preview, touch_header, touch_firmware):
@@ -208,11 +294,15 @@ def stage(root, preview, anchor_file, touch_header=None, touch_firmware=None):
     if not (preview / 'ShengPickerPreviewDxe.inf').is_file():
         raise ValueError('preview INF missing')
     check_sources(preview)
+    audit_dma_sources(preview)
     touch_bytes = verified_touch_header(preview, touch_header, touch_firmware)
     target = root / BOARD / 'ShengPickerPreview'
     if target.exists():
         raise ValueError('preview target already exists; use a fresh checkout')
     edits = {}
+    edits[MEMORY_MAP] = add_gcc_pages((root / MEMORY_MAP).read_text(encoding='utf-8'),
+                                     (root / MEMORY_LIMIT).read_text(encoding='utf-8'),
+                                     (root / MEMORY_INIT).read_text(encoding='utf-8'))
     for name in DSCS:
         text = (root / name).read_text(encoding='utf-8')
         stripped = sections_without_components(text)

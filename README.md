@@ -5,7 +5,8 @@
 选择 Android 或 macOS 只显示预览提示，不启动系统。菜单不安装系统、不访问存储、不改变槽位、不写 NVRAM。
 
 已验证的按键基线为源码 `80b9914` / CI run `52108030699`：用户确认中英界面显示和音量/电源按键操作成功。
-当前源码继续加入 sheng NT36532E 触控；**新触控镜像仍需独立编译和实机观察**，不能沿用按键基线的验证结论。
+首版 GPIO 触控镜像 `ee9fd37` 已通过主机/C/AArch64 CI，但用户实机观察为 `Touch Failed 4/0 (-110)`，触控未工作，按键正常。
+当前源码改为严格 GENI SE-DMA 触控候选，并独立修正界面重绘；**新候选仍未完成实机验证**，不能沿用按键基线的成功结论。
 联网属于另一个 RAM Linux 诊断环境；本 UEFI 构建不包含 Wi-Fi、网络下载或系统安装功能。
 
 固件使用 sheng 的内存保留、CPU/GIC、ABL 帧缓冲交接和 SPMI 按键代码。
@@ -21,10 +22,13 @@ Ubuntu 24.04 上使用系统 Python 3.12 和明确指定的 LLVM/Clang/LLD 18；
 
 构建前先运行主机检查，然后抓取 [source-lock.json](source-lock.json) 锁定的 sheng 固件、设备 DTS、SM8550 DTS 和固件 gitlink 指定的 Project Mu 源码。
 不会抓取或构建 macOS/XNU，也不包含 Apple 二进制或 OnePlus 的硬件固件。
-所有裁剪和按键修改只发生在 `.build/preview/` 的独立副本；上游内存、显示、CPU 代码和安全库映射保持原样。
+所有裁剪、按键修改和 GCC 映射补充只发生在 `.build/preview/` 的独立副本；原有板级内存区域、显示、CPU 代码和安全库映射保留。
 安全构建标志沿用 sheng 契约；此预览没有加载外部镜像的路径。
 
-触控沿用目标 NT36532E 的纯协议/核心源码，使用保守 GPIO SPI 适配；初始化和轮询安排在应用 TPL，失败时保留按键操作。
+触控沿用目标 NT36532E 的纯协议/核心及固件身份，DMA 候选源于历史核心实际 gitlink 指定的 QcomGeniSpi `d73c35ba`，不是目录中较旧的 `eac47bae`。
+构建只新增 `0x00100000`、`0x00118000`、`0x00123000`、`0x00152000` 四个 4 KiB GCC `NS_DEVICE` MMIO 页；QUP/TLMM/SMMU 原有映射不扩大。
+固定描述符由 78 个变为 82 个，仍在 128 项容量内；暂存检查保留 ARM 表的零终止项和动态表上限保护。
+DMA 候选在应用 TPL 使用独立连续物理页、已有 ARM CacheMaintenanceLib 与目标 SmmuBypass 规划；不增加 GIC/FIFO/PIO/变量或存储模块，失败时保留按键操作。
 控制器固件来自固定设备提交的 `firmware/novatek/novatek_nt36532_n81a_fw_csot.bin`，长度 245760 字节，SHA256 为 `750508bb4d75472d35ce5852ec8470d66afa6bf4a4274c136b3759034260ef59`。
 它只在 CI/本地构建的 `.build/` 下生成 C 头文件，再复制到暂存固件；生成文件不进入公开源码。
 基础检查先于 fetch；fetch 后必须再运行真实固件协议/C 编译测试和生成头一致性暂存测试，随后才编译固件。

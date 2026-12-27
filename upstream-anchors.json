@@ -13,5 +13,7 @@
   "Platforms/Xiaomi/shengPkg/Library/PlatformSecLib/AArch64/PlatformHelper.S": "a550e2262b9426ae46e2e1da5225ec57d1a1740c0ed79845c06c5f4ed6137db8",
   "Silicon/Silicium/SiliciumPkg/Drivers/SimpleFbDxe/SimpleFb.c": "926136fbf45aef45fda9a18c797e21cc361c2dbe34003176eadf9e98034a05d6",
   "BootShim/BootShim.S": "7d4644a567cab186818c542692dbae559d2e1cea8ed2020d48171f6894ab444e",
-  "Silicon/Silicium/SiliciumPkg/Common.fdf.inc": "20a0aeb14304c5fc6678985ea413701d9288fe3971dc43dadcc9d03c6feac2a7"
+  "Silicon/Silicium/SiliciumPkg/Common.fdf.inc": "20a0aeb14304c5fc6678985ea413701d9288fe3971dc43dadcc9d03c6feac2a7",
+  "Silicon/Silicium/SiliciumPkg/Include/Library/MemoryMapLib.h": "c60c4b80e81388d40148cc014a25f22a20a89a1722c6dd0f1e784efa3268816b",
+  "Silicon/Silicium/SiliciumPkg/Library/MemoryInitPeiLib/MemoryInitPei.c": "bd9e725793efe2b5c8e9a854dfeb0147ef0352c75ea4cb35baa97df7c49ce410"
 }

@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 FIRMWARE = os.environ.get('SHENG_TOUCH_FIRMWARE')
@@ -29,6 +30,16 @@ class TouchSourceInterfaceTests(unittest.TestCase):
         self.assertEqual(generator.FIRMWARE_SHA256, lock['sha256'])
         self.assertEqual(stage.TOUCH_FIRMWARE_SHA256, lock['sha256'])
         self.assertEqual(stage.TOUCH_HEADER, lock['generated_header'])
+
+    def test_dma_metadata_uses_actual_historical_gitlink_and_target_smmu(self):
+        lock = json.loads((ROOT / 'source-lock.json').read_text())
+        dma = lock['touch_dma']
+        origin = tomllib.loads((ROOT / dma['import_manifest']).read_text())
+        self.assertEqual(dma['commit'], 'd73c35bae52f2404477c352239920ca5df8fba01')
+        self.assertEqual(origin['geni_commit'], dma['commit'])
+        self.assertNotEqual(dma['commit'], dma['stale_catalog_commit_not_used'])
+        self.assertEqual(dma['target_smmu_commit'], lock['device']['commit'])
+        self.assertEqual(origin['target_commit'], lock['device']['commit'])
 
 
 @unittest.skipUnless(FIRMWARE, 'post-fetch gate: set SHENG_TOUCH_FIRMWARE to the pinned public input')

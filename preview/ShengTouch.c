@@ -1,24 +1,22 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
-/* sheng NT36532E THP adapter: software reset only, explicit GPIO mode-0 SPI.
+/* sheng NT36532E THP adapter: software reset only, bounded GENI SE-DMA mode-0 SPI.
  * All work is driven by the resident TPL_APPLICATION loop, never an event notify. */
 #include "Internal.h"
 #include "ShengTouch.h"
-#include "ShengTouchGpio.h"
+#include "ShengTouchDmaUefi.h"
 #include "ShengTouchLogic.h"
+#include "ShengTouchTiming.h"
 #include "generated/ShengTouchFirmware.h"
-#include <Library/IoLib.h>
 #include <Library/MemoryAllocationLib.h>
 #include <Library/TimerLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 
-STATIC_ASSERT(SHENG_TOUCH_SPI_HZ <= TB_SPI_MAX_HZ, "SPI must stay below sheng DT limit");
 STATIC_ASSERT(NVT_TRANSFER_LEN+8 == 64520, "Do not shrink upstream TX buffer");
 STATIC_ASSERT(NVT_READ_MAX+2 == 8194 && NVT_THP_FRAME_LEN == 5417, "NT36532E protocol sizes changed");
 
 enum touch_stage { TouchNew, TouchIdentify, TouchFirmware, TouchScan, TouchBaseline, TouchReady, TouchFailed };
 /* All large buffers live in one Boot Services pool, including the core's 345600-byte startup matrix. */
 struct touch_context {
-    struct sheng_touch_gpio gpio;
     struct nvt_bus bus;
     struct nvt_chip chip;
     struct nvt_fw firmware;
@@ -38,12 +36,14 @@ STATIC BOOLEAN mBusy, mChanged;
 STATIC EFI_ABSOLUTE_POINTER_STATE mState;
 STATIC EFI_ABSOLUTE_POINTER_MODE mMode = { .AbsoluteMaxX=30479, .AbsoluteMaxY=20319 };
 STATIC EFI_ABSOLUTE_POINTER_PROTOCOL mPointer;
-STATIC CHAR16 mStatus[96] = L"Touch pending; keys active";
+STATIC CHAR16 mStatus[96] = L"DMA touch pending; keys active";
 STATIC UINT64 mStartMs, mStageMs, mLastFreshMs, mWindowMs;
 STATIC UINT64 mFrameUs;
 STATIC UINT32 mWindowFrames, mFps, mBusErrors, mInvalid, mUnstable;
 STATIC UINT32 mInitMs;
 STATIC INT32 mFailure;
+STATIC UINT32 mFailedStage, mDownloadStage, mAccepted;
+STATIC SHENG_TOUCH_DIAGNOSTICS mDiagnostics;
 
 STATIC UINT64 NowMs(VOID) { return GetTimeInNanoSecond(GetPerformanceCounter())/1000000U; }
 STATIC UINT64 NowUs(VOID) { return GetTimeInNanoSecond(GetPerformanceCounter())/1000U; }
@@ -51,30 +51,13 @@ STATIC UINT64 NowUs(VOID) { return GetTimeInNanoSecond(GetPerformanceCounter())/
 STATIC VOID ServiceKeys(VOID) { if (mService!=NULL) mService(); }
 STATIC VOID SetStage(enum touch_stage Stage) { mStage=Stage; mStageMs=NowMs(); }
 
-STATIC uint32_t GpioRead(void *Ctx,unsigned Pin,unsigned Reg)
-{
-    STATIC CONST UINTN Pins[4]={TB_GPIO_SPI_MISO,TB_GPIO_SPI_MOSI,TB_GPIO_SPI_CLK,TB_GPIO_SPI_CS};
-    (VOID)Ctx;
-    return MmioRead32((UINTN)TB_TLMM_BASE+Pins[Pin]*TB_GPIO_STRIDE+Reg*4U);
-}
-STATIC void GpioWrite(void *Ctx,unsigned Pin,unsigned Reg,uint32_t Value)
-{
-    STATIC CONST UINTN Pins[4]={TB_GPIO_SPI_MISO,TB_GPIO_SPI_MOSI,TB_GPIO_SPI_CLK,TB_GPIO_SPI_CS};
-    (VOID)Ctx;
-    MmioWrite32((UINTN)TB_TLMM_BASE+Pins[Pin]*TB_GPIO_STRIDE+Reg*4U,Value);
-}
-STATIC void GpioBarrier(void *Ctx) { (VOID)Ctx; __asm__ __volatile__("dsb sy" ::: "memory"); }
-STATIC void GpioHalf(void *Ctx) { (VOID)Ctx; NanoSecondDelay(500000000U/SHENG_TOUCH_SPI_HZ); }
-STATIC void GpioDelay(void *Ctx,unsigned Us) { (VOID)Ctx; gBS->Stall(Us); }
-STATIC uint64_t GpioMillis(void *Ctx) { (VOID)Ctx; return NowMs(); }
-STATIC void GpioService(void *Ctx) { (VOID)Ctx; ServiceKeys(); }
-
 STATIC int BusTransfer(void *Ctx,const uint8_t *Tx,uint8_t *Rx,size_t Len)
 {
-    struct touch_context *Touch=Ctx;
+    (VOID)Ctx;
     if ((mStage!=TouchReady && NowMs()-mStartMs>60000U))
         return NVT_ERR_TIMEOUT;
-    return sheng_gpio_xfer(&Touch->gpio,Tx,Rx,Len);
+    if (!Tx || !Len || Len>NVT_TRANSFER_LEN+1U || (Rx && Len>NVT_READ_MAX+2U)) return NVT_ERR_PARAM;
+    return ShengTouchDmaTransfer(Tx,Rx,Len);
 }
 STATIC void BusDelay(void *Ctx,unsigned Ms)
 {
@@ -93,7 +76,7 @@ STATIC VOID Publish(CONST struct sheng_touch_report *Report)
 
 VOID ShengTouchRelease(VOID)
 {
-    if (mTouch!=NULL) sheng_gpio_restore(&mTouch->gpio);
+    (VOID)ShengTouchDmaStop();
     mState.ActiveButtons=0; mChanged=FALSE;
     if (mPointer.WaitForInput!=NULL) { gBS->CloseEvent(mPointer.WaitForInput); mPointer.WaitForInput=NULL; }
     if (mTouch!=NULL) { FreePool(mTouch); mTouch=NULL; }
@@ -103,10 +86,14 @@ STATIC VOID Fail(INT32 Rc)
 {
     mFailure=Rc;
     /* Capture stage/download diagnostics before freeing the large buffers. */
-    UINT32 Stage=(UINT32)mStage;
-    UINT32 Download=mTouch!=NULL?mTouch->chip.dl_stage:0;
+    mFailedStage=(UINT32)mStage;
+    mDownloadStage=mTouch!=NULL?mTouch->chip.dl_stage:0;
+    if (mTouch!=NULL) {
+        mDiagnostics.baseline=mTouch->core.startup_count; mDiagnostics.have_reference=mTouch->core.have_reference;
+        mDiagnostics.idle=mTouch->filter.idle_seen;
+    }
     ShengTouchRelease(); SetStage(TouchFailed);
-    UnicodeSPrint(mStatus,sizeof(mStatus),L"Touch failed %u/%u (%d); %u unstable; keys",Stage,Download,mFailure,mUnstable);
+    UnicodeSPrint(mStatus,sizeof(mStatus),L"DMA failed %u/%u (%d); keys",mFailedStage,mDownloadStage,mFailure);
 }
 
 VOID ShengTouchUnavailable(VOID) { Fail(-12); }
@@ -132,24 +119,50 @@ STATIC EFI_STATUS EFIAPI Reset(EFI_ABSOLUTE_POINTER_PROTOCOL *This,BOOLEAN Exten
 EFI_ABSOLUTE_POINTER_PROTOCOL *ShengTouchPointer(VOID)
 { return mStage==TouchReady?&mPointer:NULL; }
 CONST CHAR16 *ShengTouchStatus(VOID) { return mStatus; }
+CONST SHENG_TOUCH_DIAGNOSTICS *ShengTouchDiagnostics(VOID) { return &mDiagnostics; }
+STATIC VOID UpdateDiagnostics(VOID)
+{
+    CONST struct sheng_dma_diag *D=ShengTouchDmaDiagnostics();
+    mDiagnostics.stage=(UINT32)mStage; mDiagnostics.failed_stage=mFailedStage; mDiagnostics.result=mFailure;
+    mDiagnostics.accepted=mAccepted; mDiagnostics.unstable=mUnstable; mDiagnostics.invalid=mInvalid;
+    mDiagnostics.frame_us=(UINT32)mFrameUs; mDiagnostics.init_ms=mInitMs;
+    if(mTouch!=NULL) {
+        mDiagnostics.baseline=mTouch->core.startup_count; mDiagnostics.have_reference=mTouch->core.have_reference;
+        mDiagnostics.idle=mTouch->filter.idle_seen;
+    }
+    /* Rotate compact RAM-only diagnostic pages; the compositor updates only this band. */
+    switch ((UINT32)(NowMs()/2000U)%5U) {
+    case 0:
+        UnicodeSPrint(mStatus,sizeof(mStatus),L"DMA S%u D%u E%d P%u R%u",mStage==TouchFailed?mFailedStage:(UINT32)mStage,mDownloadStage,mFailure,D->phase,D->retained); break;
+    case 1:
+        UnicodeSPrint(mStatus,sizeof(mStatus),L"DMA %u Hz %u/%u/%u",D->hz,D->length,D->tx_in,D->rx_in); break;
+    case 2:
+        UnicodeSPrint(mStatus,sizeof(mStatus),L"DMA A%u U%u B%u base%u H%u I%u",mAccepted,mUnstable,mInvalid,mDiagnostics.baseline,mDiagnostics.have_reference,mDiagnostics.idle); break;
+    case 3:
+        UnicodeSPrint(mStatus,sizeof(mStatus),L"DMA T%u E%u C%u X%u %u fps",D->transfers,D->errors+D->timeouts,D->cancels,D->aborts,mFps); break;
+    default:
+        sheng_touch_timing_text(mStatus,ARRAY_SIZE(mStatus),mFrameUs,D->elapsed_us); break;
+    }
+}
 
 VOID ShengTouchStep(SHENG_TOUCH_SERVICE Service)
 {
     int Rc=0;
     struct sheng_touch_report Report;
-    if (mBusy || mStage==TouchFailed) return;
+    if (mBusy) return;
+    if (mStage==TouchFailed) { UpdateDiagnostics(); return; }
     mBusy=TRUE; mService=Service;
     if (mStage==TouchNew) {
         mStartMs=NowMs();
         mTouch=AllocateZeroPool(sizeof(*mTouch));
         if (mTouch==NULL) { Fail(-12); goto Done; }
-        mTouch->gpio.io=(struct sheng_touch_gpio_io){NULL,GpioRead,GpioWrite,GpioBarrier,GpioHalf,GpioDelay,GpioMillis,GpioService};
         mTouch->bus=(struct nvt_bus){mTouch,BusTransfer,BusDelay};
         mTouch->chip.bus=&mTouch->bus; mTouch->chip.scratch=mTouch->tx; mTouch->chip.rxbuf=mTouch->rx;
         /* Source default reset retry count stays 10; there is no GPIO controller reset. */
         Rc=nvt_fw_parse(&mTouch->firmware,mShengTouchFirmware,SHENG_TOUCH_FIRMWARE_SIZE);
         if (Rc) { Fail(Rc); goto Done; }
-        sheng_gpio_claim(&mTouch->gpio);
+        Rc=ShengTouchDmaStart(ServiceKeys);
+        if (Rc) { Fail(Rc); goto Done; }
         SetStage(TouchIdentify);
         StrCpyS(mStatus,ARRAY_SIZE(mStatus),L"Touch identify; keys active");
     } else if (mStage==TouchIdentify) {
@@ -176,23 +189,30 @@ VOID ShengTouchStep(SHENG_TOUCH_SERVICE Service)
     } else {
         UINT64 Start=NowUs();
         BOOLEAN ReadFull=FALSE;
+        ++mDiagnostics.peeks;
         Rc=nvt_peek_frame_header(&mTouch->chip,mTouch->peek);
         if (!Rc && sheng_touch_new_header(&mTouch->filter,mTouch->peek)) {
-            ReadFull=TRUE;
+            ReadFull=TRUE; ++mDiagnostics.full_reads;
             Rc=nvt_read_frame(&mTouch->chip,mTouch->frame);
             if (!Rc) Rc=nvt_peek_frame_header(&mTouch->chip,mTouch->peek_after);
             if (!Rc) {
                 struct sheng_touch_snapshot_result Result=sheng_touch_snapshot(&mTouch->filter,&mTouch->core,
                     mTouch->peek,mTouch->frame,mTouch->peek_after,mTouch->matrix,mTouch->contacts,&Report);
                 if (Result.accepted) {
-                    mLastFreshMs=NowMs(); ++mWindowFrames;
+                    mLastFreshMs=NowMs(); ++mWindowFrames; ++mAccepted;
+                    if(nvt_frame_type(mTouch->frame)==2) ++mDiagnostics.type2; else ++mDiagnostics.type4;
                 } else if (Result.unstable) ++mUnstable;
                 else ++mInvalid;
                 if (mStage==TouchReady && Result.changed) Publish(&Report);
             }
-        } else if (!Rc && !nvt_peek_valid(mTouch->peek)) ++mInvalid;
+        } else if (!Rc) {
+            if(!nvt_peek_valid(mTouch->peek)) ++mInvalid;
+            else if(mTouch->filter.counter_seen && mTouch->filter.counter==nvt_peek_counter(mTouch->peek)) ++mDiagnostics.duplicates;
+            else if(nvt_peek_data_type(mTouch->peek)==NVT_DATA_TYPE_AUX) ++mDiagnostics.auxiliary;
+            else ++mDiagnostics.other_type;
+        }
         if (ReadFull) mFrameUs=NowUs()-Start;
-        if (Rc) ++mBusErrors; else mBusErrors=0;
+        if (Rc) { ++mBusErrors; ++mDiagnostics.bus_failures; } else mBusErrors=0;
         if (mBusErrors>=5) { Fail(Rc); goto Done; }
         if (mStage==TouchBaseline && mTouch->core.have_reference && mTouch->filter.idle_seen) {
             mPointer.Reset=Reset; mPointer.GetState=GetState; mPointer.Mode=&mMode;
@@ -222,5 +242,6 @@ VOID ShengTouchStep(SHENG_TOUCH_SERVICE Service)
         }
     }
 Done:
+    UpdateDiagnostics();
     mService=NULL; mBusy=FALSE;
 }

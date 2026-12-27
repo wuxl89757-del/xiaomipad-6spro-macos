@@ -44,7 +44,8 @@ class Assets(unittest.TestCase):
     def test_preview_messages_have_glyphs_and_fit_the_minimum_band(self):
         """Catches invisible warning letters or a clipped safety notice."""
         glyphs = {g[0]: g for g in self.glyphs}
-        messages = (ROOT / "PreviewMessages.h").read_text(encoding="ascii")
+        messages = "\n".join((ROOT / path).read_text(encoding="ascii")
+                             for path in ["PreviewMessages.h", "PreviewRenderMessages.h"])
         strings = re.findall(r'L"((?:\\.|[^"\\])*)"', messages)
         self.assertGreater(len(strings), 5)
         for encoded in strings:
@@ -52,6 +53,12 @@ class Assets(unittest.TestCase):
             text = re.sub(r"\\x([\dA-Fa-f]+)", lambda m: chr(int(m.group(1), 16)), encoded)
             self.assertTrue(all(ord(c) in glyphs for c in text), text)
             self.assertLessEqual(sum(glyphs[ord(c)][1] for c in text), 1600, text)
+        definitions = dict(re.findall(r'#define\s+(SHENG_\w+)\s+L"((?:\\.|[^"\\])*)"', messages))
+        for name in ["SELECT_EN", "SELECT_ZH", "MACOS_EN", "MACOS_ZH", "ANDROID_EN", "ANDROID_ZH", "NO_INPUT", "INPUT_ERROR"]:
+            for suffix in ["SHENG_RENDER_NO_BUFFER", "SHENG_RENDER_DISPLAY_ERROR"]:
+                encoded = definitions["SHENG_PREVIEW_" + name] + " / " + definitions[suffix]
+                text = re.sub(r"\\x([\dA-Fa-f]+)", lambda m: chr(int(m.group(1), 16)), encoded)
+                self.assertLessEqual(sum(glyphs[ord(c)][1] for c in text), 1600, text)
         codes = [g[0] for g in self.glyphs]
         self.assertEqual(codes, sorted(set(codes)))
 

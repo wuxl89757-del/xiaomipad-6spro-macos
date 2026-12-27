@@ -14,7 +14,13 @@
 [Sources]
   ShengPickerPreviewDxe.c
   ShengTouch.c
+  ShengTouchDma.c
+  ShengTouchDma.h
+  ShengTouchDmaUefi.c
+  ShengTouchDmaUefi.h
+  ShengTouchResources.h
   ShengTouch.h
+  ShengTouchTiming.h
   ShengTouchGpio.h
   ShengTouchLogic.h
   touch/upstream/NvtProtocol.c
@@ -22,6 +28,8 @@
   touch/upstream/NvtTouchCore.c
   touch/upstream/NvtTouchCore.h
   touch/target/TouchBoard.h
+  touch/dma-source/GeniSpi.h
+  touch/dma-source/SmmuBypass.h
   generated/ShengTouchFirmware.h
   UiPicker.c
   Internal.h
@@ -30,6 +38,8 @@
   PickerAssets.h
   PreviewState.h
   PreviewMessages.h
+  PreviewRender.h
+  PreviewRenderMessages.h
   generated/PickerAssets.h
 
 [Packages]
@@ -40,6 +50,7 @@
   UefiBootServicesTableLib
   BaseLib
   BaseMemoryLib
+  CacheMaintenanceLib
   MemoryAllocationLib
   TimerLib
   IoLib

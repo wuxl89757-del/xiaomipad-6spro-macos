@@ -13,12 +13,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ManifestTests(unittest.TestCase):
-    def test_binary_manifest_retains_target_touchboard_licence_verbatim(self):
+    def test_binary_manifest_retains_target_and_dma_licences_verbatim(self):
         spec = importlib.util.spec_from_file_location('preview_manifest', ROOT / 'scripts/write_manifest.py')
         writer = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(writer)
         # Use the actual imported notice, not text duplicated by the implementation.
         target_notice = (ROOT / 'preview/touch/target/LICENSE').read_text(encoding='utf-8')
+        dma_notice = (ROOT / 'preview/touch/dma-source/LICENSE').read_text(encoding='utf-8')
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             build = root / '.build/preview'
@@ -33,6 +34,7 @@ class ManifestTests(unittest.TestCase):
                 'preview/touch/upstream/LICENSE': 'upstream Apache licence\n',
                 'preview/touch/upstream/NOTICE': 'upstream attribution\n',
                 'preview/touch/target/LICENSE': target_notice,
+                'preview/touch/dma-source/LICENSE': dma_notice,
             }.items():
                 output = root / path
                 output.parent.mkdir(parents=True, exist_ok=True)
@@ -45,6 +47,7 @@ class ManifestTests(unittest.TestCase):
             manifest = json.loads((root / 'dist/manifest.json').read_text(encoding='utf-8'))
             self.assertIn('preview/touch/target/LICENSE', manifest['licenses'])
             self.assertEqual(manifest['licenses']['preview/touch/target/LICENSE'], target_notice)
+            self.assertEqual(manifest['licenses'].get('preview/touch/dma-source/LICENSE'), dma_notice)
             self.assertIn('preview/touch/upstream/NOTICE', manifest['licenses'])
 
 

@@ -44,6 +44,9 @@ def main():
         touch_exe = Path(folder) / ("test_touch.exe" if os.name == "nt" else "test_touch")
         subprocess.run(compiler + ["-std=c11", "-O2", "-Wall", "-Wextra", str(here / "test_touch.c"), *common, "-o", str(touch_exe)], check=True)
         subprocess.run([str(touch_exe)], check=True)
+        dma_exe = Path(folder) / ("test_dma.exe" if os.name == "nt" else "test_dma")
+        subprocess.run(compiler + ["-std=c11", "-O2", "-Wall", "-Wextra", str(here / "test_dma.c"), str(here.parent / "ShengTouchDma.c"), "-o", str(dma_exe)], check=True)
+        subprocess.run([str(dma_exe)], check=True)
         for source, library in [("touch-core.c", "NvtTouchCore.c"), ("nvt-protocol.c", "NvtProtocol.c")]:
             test_exe = Path(folder) / (source.replace(".c", ".exe" if os.name == "nt" else ""))
             # Only the host model uses exp/lround; firmware core remains integer-only.

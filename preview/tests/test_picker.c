@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include "../PickerLogic.h"
 #include "../PreviewState.h"
+#include "test_render.h"
 
 static void test_preview_navigation(void)
 {
@@ -81,6 +82,7 @@ int main(void)
 {
     test_preview_navigation();
     test_layout();
+    test_render();
     puts("preview navigation and imported layout: passed");
     return 0;
 }
