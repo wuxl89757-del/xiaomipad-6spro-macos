@@ -59,6 +59,13 @@
     "path": "Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl",
     "commit": "67b5686b4419b4cb8caa502711c41815f5279751"
   },
+  "mu_metadata_gitlinks": {
+    "SecurityPkg/DeviceSecurity/SpdmLib/libspdm": {
+      "commit": "f55cf6d48ec69b4ac60a63903e9c6a2cb0fd155d",
+      "url": "https://github.com/DMTF/libspdm.git",
+      "include": "include"
+    }
+  },
   "artifact": {
     "repository": "wuxl89757-del/xiaomipad-6spro-macos",
     "source": "5732bccb1af2ffd906b3a389dcbb6cefc8363863",

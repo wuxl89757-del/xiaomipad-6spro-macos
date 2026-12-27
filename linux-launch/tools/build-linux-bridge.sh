@@ -54,6 +54,7 @@ for name,expected in pins.items():
  if actual!=expected:raise SystemExit('source gitlink differs: '+name)
 PY
   git -C "$UEFI/Mu_Basecore" submodule update --init --depth=1 -- MdePkg/Library/BaseFdtLib/libfdt MdePkg/Library/MipiSysTLib/mipisyst BaseTools/Source/C/BrotliCompress/brotli MdeModulePkg/Library/BrotliCustomDecompressLib/brotli
+  python3 "$TOOLS/fetch_metadata_dependencies.py" --mu "$UEFI/Mu_Basecore" --lock "$LOCK"
   git -C "$UEFI" submodule status
 }
 compile_dummy() {
