@@ -27,7 +27,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential clang-18 llvm-18 lld-18 uuid-dev nasm device-tree-compiler python3.12 python3.12-venv git ca-certificates
           python3.12 -m venv .venv
-          .venv/bin/python -m pip install --disable-pip-version-check antlr4-python3-runtime==4.13.2 pefile==2024.8.26
+          .venv/bin/python -m pip install --disable-pip-version-check antlr4-python3-runtime==4.13.2 pefile==2024.8.26 toml==0.10.2
       - name: Build and inspect firmware-only preview
         shell: bash
         run: |
