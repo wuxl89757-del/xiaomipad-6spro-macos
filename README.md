@@ -6,7 +6,7 @@
 
 已验证的按键基线为源码 `80b9914` / CI run `52108030699`：用户确认中英界面显示和音量/电源按键操作成功。
 首版 GPIO 触控镜像 `ee9fd37` 已通过主机/C/AArch64 CI，但用户实机观察为 `Touch Failed 4/0 (-110)`，触控未工作，按键正常。
-当前源码改为严格 GENI SE-DMA 触控候选，并独立修正界面重绘；**新候选仍未完成实机验证**，不能沿用按键基线的成功结论。
+严格 GENI SE-DMA 与重绘版 `d064537` 已通过 [CI run 52116386269](https://github.com/wuxl89757-del/xiaomipad-6spro-macos/actions/runs/52116386269)；用户实机确认“触摸可用，画面稳定”，并确认音量/电源按键正常。这项结果限于临时菜单预览，尚未完成 Android/macOS 系统启动测试。
 联网属于另一个 RAM Linux 诊断环境；本 UEFI 构建不包含 Wi-Fi、网络下载或系统安装功能。
 
 固件使用 sheng 的内存保留、CPU/GIC、ABL 帧缓冲交接和 SPMI 按键代码。

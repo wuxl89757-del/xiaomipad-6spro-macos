@@ -31,6 +31,6 @@ SPMI 采样头文件和采样/过滤/按键映射代码不改；仅移除控制�
 目标 `57c1065:package/SmmuBypass.h` 与 d73 的原始源码/许可证保存在 `preview/touch/dma-source/`；`preview/touch/DMA_ORIGIN.toml` 单独记录新输入，原有 12 个触控输入哈希保持不变。
 编译的 `ShengTouchDma*` 是经过修改的严格 DMA 端口，原始 `GeniSpi.c` 仅作来源参考。构建清单分别记录原始输入与修改后编译文件的哈希，并附带 d73、目标与 Apache 许可证通知。
 暂存仅在固定 MemoryMapLib 中补充四个 GCC 4 KiB 设备页，原有 78 个区域与动态内存逻辑不改；容量头和 ARM 表零终止消费代码也纳入固定锚点。已有 ARM CacheMaintenanceLib 映射保留，无安全库替换或新增 DXE。
-新 DMA 触控、重绘修正与独立 Linux 联网诊断仍需各自的 CI 和实机证据。
+DMA 触控与重绘版 `d064537` 已通过 CI run `52116386269`，用户确认临时菜单“触摸可用，画面稳定”，音量/电源按键正常。CI 清单保留构建时的硬件状态，实机观察单独记录；独立 Linux 联网诊断尚未完成上机测试。
 
 Actions 的 checkout 与 upload-artifact 均使用经官方公开 Git ref 验证的完整 commit SHA；没有 release、凭据、账户或设备自动化。
