@@ -25,7 +25,7 @@ The kernel release string is `7.3.4-sm8550-00104-g87ac0f2347eb`. Kernel payload,
 
 The source archive at the exact commit is 270,327,034 bytes, SHA-256 `a445dac4b623931bc35474b507afdadc7d6d4493253e9a8741dc22154665a615`. It is the source-build input; source license files `COPYING` and `LICENSES/preferred/GPL-2.0` are retained inside the image. DTS is BSD-3-Clause as marked by upstream. The unmodified source archive and this builder/config deltas are the corresponding source for this candidate.
 
-Kernel deltas: disable UFS host/platform/QCOM and its QMP PHY, remove debug information, use a diagnostic local version, embed only the new initramfs and use gzip initramfs compression. No memory limit, device identity, old DTS, foreign module ABI or module-check bypass is introduced.
+Kernel deltas: disable UFS host/platform/QCOM and its QMP PHY, remove debug information, use a diagnostic local version, embed only the new initramfs and use XZ initramfs compression. The separate loading-space experiment changes the embedded archive's compression choice from gzip to XZ; outer `Image.gz` remains gzip. Exact kernel `usr/Makefile` maps this choice to `xzmisc`, and `scripts/Makefile.lib` supplies `--check=crc32 --lzma2=dict=1MiB`. The existing gzip and XZ decoder capabilities remain enabled. No memory limit, device identity, old DTS, foreign module ABI or module-check bypass is introduced.
 
 The selected module list is the exact dependency closure of touch SPI/Novatek, ath12k Wi-Fi 7, WCN power sequencing/PCI power control, QRTR SMD/MHI, ADSP remoteproc and Qualcomm PD mapper. The closure is hash locked in `source-lock.json` and recalculated from the verified .deb. Builtin display, panel, backlight, I2C GENI, UCSI, DWC3, QMI and PMIC GLINK capabilities are retained from the primary config. The new image uses newly source-built modules from the same kernel/config, not the prebuilt modules.
 
@@ -48,3 +48,16 @@ LVGL 9.6.1, cJSON, Noto Sans CJK SC and their original licenses are copied from 
 BusyBox 1.36.1 source SHA-256 is `b8cc24c9574d809e7279c3be349795c5d5ceb6fdf19ca709f80cde50e47de314`; it is compiled with a six-applet allowlist and its GPL license is retained. The [upstream wireless-regdb](https://git.kernel.org/pub/scm/linux/kernel/git/wens/wireless-regdb.git) commit is `da89bb8dac619847fb8dad91e1d4a5306a07b066`; exact `regulatory.db`, signed `.p7s` and ISC-style LICENSE blobs are hash checked. Kernel signed-regdb checking is retained.
 
 Build host tools come from the supported Ubuntu 24.04 ARM64 runner and Ubuntu packages. They are recorded, not falsely presented as bit-for-bit pinned compiler/container inputs. All target-distributed package/source/firmware inputs are hash pinned. Fresh build timestamps intentionally support the explicit clock fallback, so independent rebuilds at different times have different image hashes.
+
+## Optional proxy and keyboard follow-up
+
+The optional blank HTTP proxy field and last-tapped-input keyboard semantics follow the same pinned donor's `boot/installer/ui/ui.c` and `tools/installer/setup_server.py`. The existing LVGL keyboard remains the implementation; no keyboard package, network dependency, CA, kernel/module or firmware input is added. The 40-pixel control-symbol fallback comes from Montserrat already bundled in the same pinned LVGL source archive, preserving readable built-in keyboard controls alongside the Noto CJK face.
+
+The generated LVGL Montserrat fonts include Montserrat Project Authors' `Montserrat-Medium.ttf` and Fonticons, Inc.'s `FontAwesome5-Solid+Brands+Regular.woff` inputs. Both font inputs use SIL OFL 1.1. Their complete, unmodified notices are retained in `LICENSES/` and copied verbatim, after SHA-256 verification, to `/usr/share/licenses/` alongside all existing LVGL, cJSON, Noto CJK and donor notices. They come from the already pinned LVGL commit `a57f5f6880774798fed780267f0c7f7ed28e4973`:
+
+| Source notice | Retained filename | SHA-256 |
+| --- | --- | --- |
+| [Montserrat OFL](https://github.com/lvgl/lvgl/blob/a57f5f6880774798fed780267f0c7f7ed28e4973/scripts/generators/built_in_font/font_license/Montserrat/OFL.txt) | `Montserrat-OFL.txt` | `41f82bb4d24b304f30f7136bc47abdd083782e4265c984160f5649d1e78ea49c` |
+| [FontAwesome5 notice](https://github.com/lvgl/lvgl/blob/a57f5f6880774798fed780267f0c7f7ed28e4973/scripts/generators/built_in_font/font_license/FontAwesome5/LICENSE.txt) | `FontAwesome5-LICENSE.txt` | `de784a808496d49f5f80dd9d1d6e9a51cff712cfbc339e7c25155631ae3cdb5d` |
+
+`runtime/proxy_config.py` is new project code for strict authority normalization. The fixed probe uses Python's existing HTTPS CONNECT support, with explicit per-session routing and the original origin certificate verification. Synthetic screenshots are rendered by the actual native headless UI; their P6-to-PNG conversion is lossless host Python standard-library code. They contain only public CI fixture values and are labelled accordingly.

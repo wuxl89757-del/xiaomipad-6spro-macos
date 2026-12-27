@@ -29,6 +29,10 @@ import zlib
 
 HERE = Path(__file__).resolve().parent
 LOCK = json.loads((HERE / 'source-lock.json').read_text())
+FONT_NOTICES = {
+    'Montserrat-OFL.txt': '41f82bb4d24b304f30f7136bc47abdd083782e4265c984160f5649d1e78ea49c',
+    'FontAwesome5-LICENSE.txt': 'de784a808496d49f5f80dd9d1d6e9a51cff712cfbc339e7c25155631ae3cdb5d',
+}
 PAGE = 4096
 CMDLINE = b'rdinit=/init ro console=tty0 loglevel=4 sheng.diag=1'
 
@@ -124,6 +128,17 @@ def split_kernel(payload):
     if b'xiaomi,sheng\0' not in dtb:
         raise ValueError('DTB lacks target compatible')
     return image, dtb
+
+
+def kernel_image_sizes(image):
+    # Exact source Documentation/arch/arm64/booting.rst: effective image_size
+    # is the little-endian u64 at offset 16 and includes memory beyond the file.
+    if len(image) < 64 or image[56:60] != b'ARMd':
+        raise ValueError('missing arm64 Image header')
+    memory_bytes = struct.unpack_from('<Q', image, 16)[0]
+    if memory_bytes < len(image):
+        raise ValueError('arm64 effective Image size is absent or smaller than file')
+    return {'kernel_image_file_bytes': len(image), 'kernel_image_memory_bytes': memory_bytes}
 
 
 def pack_boot(kernel, reference):
@@ -407,14 +422,30 @@ def build_ui(cache, work, root):
     for src, name in [(lvgl / 'LICENCE.txt', 'LVGL-LICENSE'), (cache / 'cJSON-LICENSE', 'cJSON-LICENSE'),
                       (cache / 'NotoSansCJK-LICENSE', 'NotoSansCJK-LICENSE'), (HERE / 'DONOR-LICENSE', 'DONOR-LICENSE')]:
         shutil.copyfile(src, licenses / name)
+    # The lite LVGL archive omits these notices for its generated bundled fonts.
+    # Retain the exact upstream files from the same pinned LVGL commit.
+    for name, expected in FONT_NOTICES.items():
+        body = (HERE / 'LICENSES' / name).read_bytes()
+        if sha(body) != expected:
+            raise ValueError('font notice hash mismatch: ' + name)
+        (licenses / name).write_bytes(body)
     return share
 
 
-def verify_userspace(root):
+def verify_userspace(root, helpers=False):
     # Native ARM CI executes only the user space we built/staged, never a released ramdisk.
     command([root / 'usr/bin/python3.12', '-c', 'import ctypes,socket,ssl,json,threading; print("python-runtime-ok")'],
             env={**os.environ, 'LD_LIBRARY_PATH': str(root / 'lib/aarch64-linux-gnu') + ':' + str(root / 'usr/lib/aarch64-linux-gnu'),
                  'PYTHONHOME': str(root / 'usr'), 'PYTHONDONTWRITEBYTECODE': '1'})
+    if helpers:
+        smoke = ('import sys; sys.path.insert(0, ' + repr(str(root / 'opt/sheng-diag')) + '); '
+                 'import diag, probe, proxy_config; '
+                 'assert proxy_config.normalize_proxy("") == ""; '
+                 'assert proxy_config.normalize_proxy("proxy.example:80") == "http://proxy.example:80"; '
+                 'print("diagnostic-helpers-import-ok")')
+        command([root / 'usr/bin/python3.12', '-c', smoke],
+                env={**os.environ, 'LD_LIBRARY_PATH': str(root / 'lib/aarch64-linux-gnu') + ':' + str(root / 'usr/lib/aarch64-linux-gnu'),
+                     'PYTHONHOME': str(root / 'usr'), 'PYTHONDONTWRITEBYTECODE': '1'})
     # Ensure every target ELF's loader and DT_NEEDED entries are in the initramfs.
     for path in root.rglob('*'):
         if not path.is_file() or path.is_symlink() or path.suffix == '.ko':
@@ -444,20 +475,74 @@ def verify_userspace(root):
                 raise ValueError('missing target shared library: ' + needed)
 
 
+def verify_ui(root, out):
+    # Headless input/render/protocol exercise of the actual native ARM UI.
+    probe = subprocess.run([root / 'usr/bin/sheng-diag-ui', '--headless', '--lang', 'zh', '--font',
+                            root / 'usr/share/sheng-diag/NotoSansCJKsc-Regular.otf'],
+                           input='{"status":{"memory_kib":15000000,"cpus_online":8}}\n{"tap":"刷新状态 / Status"}\n',
+                           text=True, capture_output=True, timeout=30, check=True)
+    if '"op":"status"' not in probe.stdout:
+        raise ValueError('headless UI failed to emit diagnostic status action')
+    ui_log = probe.stdout
+    # A new GUI process must advance from the transform persisted by the previous
+    # one. This catches a static index that incorrectly resets to swap each restart.
+    transforms = ['', 'swap', 'swap flipx', 'swap flipy', 'flipx', 'flipy', 'flipx flipy', 'swap flipx flipy']
+    for index, current in enumerate(transforms):
+        result = subprocess.run([root / 'usr/bin/sheng-diag-ui', '--headless', '--lang', 'zh', '--font',
+                                 root / 'usr/share/sheng-diag/NotoSansCJKsc-Regular.otf'],
+                                input='{"tap":"触摸方向 / Transform"}\n', text=True, capture_output=True,
+                                timeout=30, check=True, env={**os.environ, 'ERHAI_UI_TOUCH': current})
+        actions = [json.loads(line) for line in result.stdout.splitlines()]
+        if {'op': 'transform', 'value': transforms[(index + 1) % 8]} not in actions:
+            raise ValueError('headless UI transform did not survive process restart')
+        ui_log += result.stdout
+    (out / 'ui-protocol.log').write_text(ui_log)
+    command(['python3', HERE / 'ui/check_inputs.py', root / 'usr/bin/sheng-diag-ui',
+             root / 'usr/share/sheng-diag/NotoSansCJKsc-Regular.otf', out / 'ui-keyboard-protocol.log'])
+
+
 def kernel_make(source, env, *targets):
     command(['make', '-j4', 'ARCH=arm64', 'LLVM=-18', *targets], source, env)
 
 
-def kernel_config(source, root, embedded):
+def kernel_config(source, root):
     args = [source / 'scripts/config', '--file', source / '.config',
             '--disable', 'LOCALVERSION_AUTO', '--set-str', 'LOCALVERSION', '-sheng-diag-87ac0f2347eb',
             '--disable', 'SCSI_UFSHCD', '--disable', 'SCSI_UFSHCD_PLATFORM', '--disable', 'SCSI_UFS_QCOM',
             '--disable', 'PHY_QCOM_QMP_UFS', '--disable', 'DEBUG_INFO', '--enable', 'DEBUG_INFO_NONE',
             '--disable', 'DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT', '--disable', 'DEBUG_INFO_DWARF4',
             '--disable', 'DEBUG_INFO_DWARF5', '--disable', 'DEBUG_INFO_BTF', '--disable', 'DEBUG_INFO_BTF_MODULES',
-            '--set-str', 'INITRAMFS_SOURCE', str(root) if embedded else '',
-            '--enable', 'INITRAMFS_COMPRESSION_GZIP', '--disable', 'INITRAMFS_COMPRESSION_NONE']
+            '--set-str', 'INITRAMFS_SOURCE', str(root),
+            '--disable', 'INITRAMFS_COMPRESSION_GZIP', '--enable', 'INITRAMFS_COMPRESSION_XZ',
+            '--disable', 'INITRAMFS_COMPRESSION_NONE']
     command(args)
+
+
+def verify_initramfs_compression(config):
+    required = ('INITRAMFS_COMPRESSION_XZ', 'RD_GZIP', 'RD_XZ', 'DECOMPRESS_XZ', 'XZ_DEC')
+    selected = re.findall(r'^CONFIG_INITRAMFS_COMPRESSION_(\w+)=y$', config, re.M)
+    if selected != ['XZ'] or any('CONFIG_' + key + '=y\n' not in config for key in required):
+        raise ValueError('expected XZ initramfs choice and retained gzip/XZ decoder capabilities')
+
+
+def verify_same_kernel_config(module_config, final_config):
+    # Disabled/absent options both mean n. Every assigned driver, ABI, toolchain
+    # and security option must agree; only the documented root path may differ.
+    def options(config):
+        return {key: value for key, value in re.findall(r'^CONFIG_(\w+)=(.*)$', config, re.M)
+                if key != 'INITRAMFS_SOURCE' and value != 'n'}
+    before, after = options(module_config), options(final_config)
+    changed = sorted(key for key in before.keys() | after.keys() if before.get(key) != after.get(key))
+    if changed:
+        raise ValueError('module/final kernel config changed: ' + ', '.join(changed))
+
+
+def refresh_initramfs(source):
+    # Exact pinned usr/Makefile generated targets. Removing BOTH forces newc
+    # generation from the completed root and then compression, not stale CPIO
+    # recompression. No source, dependency list or root file is removed.
+    for name in ('initramfs_data.cpio', 'initramfs_inc_data'):
+        (source / 'usr' / name).unlink(missing_ok=True)
 
 
 def build(work, out, cache):
@@ -475,9 +560,12 @@ def build(work, out, cache):
     stage_packages(cache, root)
     applets = make_busybox(cache, work, root)
     build_ui(cache, work, root)
-    for name in ('diag.py', 'dhcp.py', 'probe.py'):
+    # Fail native UI/keyboard/layout gates before spending time compiling the kernel.
+    verify_userspace(root)
+    verify_ui(root, out)
+    for name in ('diag.py', 'dhcp.py', 'probe.py', 'proxy_config.py'):
         shutil.copyfile(HERE / 'runtime' / name, root / 'opt/sheng-diag' / name)
-        (root / 'opt/sheng-diag' / name).chmod(0o755)
+        (root / 'opt/sheng-diag' / name).chmod(0o644 if name == 'proxy_config.py' else 0o755)
     (root / 'init').symlink_to('opt/sheng-diag/diag.py')
     (root / 'etc/resolv.conf').symlink_to('/run/resolv.conf')
     # Source timestamp only, refreshed for every build; not an assertion of a live RTC.
@@ -502,8 +590,13 @@ def build(work, out, cache):
     env = dict(os.environ, KBUILD_BUILD_USER='sheng-diag', KBUILD_BUILD_HOST='github-actions',
                KBUILD_BUILD_TIMESTAMP=time.strftime('%Y-%m-%d %H:%M:%S +0000', time.gmtime(epoch)),
                KBUILD_BUILD_VERSION='1', SOURCE_DATE_EPOCH=str(epoch))
-    kernel_config(source, root, False)
+    # Keep the nonempty staged RAM root in the first pass so Kconfig's
+    # INITRAMFS_SOURCE-dependent compression choice is really XZ for modules too.
+    # This intermediate incomplete-root Image is never exported or booted.
+    kernel_config(source, root)
     kernel_make(source, env, 'olddefconfig')
+    module_config = (source / '.config').read_text()
+    verify_initramfs_compression(module_config)
     kernel_make(source, env, 'Image.gz', 'qcom/sm8550-xiaomi-sheng.dtb')
     # Direct single-module targets are supported by this pinned kernel Makefile.
     targets = [p.removeprefix('kernel/').removesuffix('.zst') for p in closure]
@@ -527,45 +620,30 @@ def build(work, out, cache):
     rebuilt_closure = module_closure((modules / 'modules.dep').read_text(), LOCK['module_roots'])
     if set(rebuilt_closure) != {p.removesuffix('.zst') for p in closure}:
         raise ValueError('source build module closure differs from pinned reference')
-    verify_userspace(root)
-    # Headless input/render/protocol exercise of the actual native ARM UI.
-    probe = subprocess.run([root / 'usr/bin/sheng-diag-ui', '--headless', '--lang', 'zh', '--font',
-                            root / 'usr/share/sheng-diag/NotoSansCJKsc-Regular.otf'],
-                           input='{"status":{"memory_kib":15000000,"cpus_online":8}}\n{"tap":"刷新状态 / Status"}\n',
-                           text=True, capture_output=True, timeout=30, check=True)
-    if '"op":"status"' not in probe.stdout:
-        raise ValueError('headless UI failed to emit diagnostic status action')
-    ui_log = probe.stdout
-    # A new GUI process must advance from the transform persisted by the previous
-    # one. This catches a static index that incorrectly resets to swap each restart.
-    transforms = ['', 'swap', 'swap flipx', 'swap flipy', 'flipx', 'flipy', 'flipx flipy', 'swap flipx flipy']
-    for index, current in enumerate(transforms):
-        result = subprocess.run([root / 'usr/bin/sheng-diag-ui', '--headless', '--lang', 'zh', '--font',
-                                 root / 'usr/share/sheng-diag/NotoSansCJKsc-Regular.otf'],
-                                input='{"tap":"触摸方向 / Transform"}\n', text=True, capture_output=True,
-                                timeout=30, check=True, env={**os.environ, 'ERHAI_UI_TOUCH': current})
-        actions = [json.loads(line) for line in result.stdout.splitlines()]
-        if {'op': 'transform', 'value': transforms[(index + 1) % 8]} not in actions:
-            raise ValueError('headless UI transform did not survive process restart')
-        ui_log += result.stdout
-    (out / 'ui-protocol.log').write_text(ui_log)
+    verify_userspace(root, helpers=True)
     # Preserve applicable source notices and exact config alongside the binary.
     shutil.copyfile(source / 'COPYING', root / 'usr/share/licenses/Linux-COPYING')
     shutil.copyfile(source / 'LICENSES/preferred/GPL-2.0', root / 'usr/share/licenses/Linux-GPL-2.0')
     initramfs = newc(root)
     (out / 'initramfs.cpio.gz').write_bytes(gzip.compress(initramfs, mtime=0))
-    kernel_config(source, root, True)
+    kernel_config(source, root)
     kernel_make(source, env, 'olddefconfig')
     final_config = (source / '.config').read_text()
+    verify_same_kernel_config(module_config, final_config)
+    verify_initramfs_compression(final_config)
     if re.search(r'^CONFIG_(?:SCSI_UFSHCD|SCSI_UFS_QCOM)=', final_config, re.M):
         raise ValueError('internal UFS host support must be disabled')
     if 'CONFIG_INITRAMFS_SOURCE="' + str(root) + '"' not in final_config:
         raise ValueError('embedded initramfs config missing')
+    refresh_initramfs(source)
     kernel_make(source, env, 'Image.gz', 'qcom/sm8550-xiaomi-sheng.dtb')
     image_gz = (source / 'arch/arm64/boot/Image.gz').read_bytes()
     dtb = (source / 'arch/arm64/boot/dts/qcom/sm8550-xiaomi-sheng.dtb').read_bytes()
     payload = image_gz + dtb
-    split_kernel(payload)
+    raw_image, _ = split_kernel(payload)
+    if raw_image != (source / 'arch/arm64/boot/Image').read_bytes():
+        raise ValueError('Image.gz does not reproduce the actual built Image file')
+    image_sizes = kernel_image_sizes(raw_image)
     candidate = pack_boot(payload, ref)
     (out / 'sheng-ram-diag-16gb-candidate.img').write_bytes(candidate)
     (out / 'kernel.config').write_text(final_config)
@@ -575,11 +653,13 @@ def build(work, out, cache):
                 'kernel_source': LOCK['kernel']['commit'], 'kernel_release': release, 'build_epoch': epoch,
                 'firmware_source': LOCK['firmware']['commit'], 'firmware_license': 'unspecified upstream; not covered by project license',
                 'image_bytes': len(candidate), 'partition_limit_bytes': LOCK['max_image_bytes'],
+                'kernel_image_gzip_bytes': len(image_gz), **image_sizes,
                 'transport': {k: v.decode() if isinstance(v, bytes) else v for k, v in parse_boot(candidate).items() if k not in ('kernel', 'ramdisk')},
                 'initramfs': 'embedded in source-built kernel; external ramdisk absent',
+                'initramfs_compression': 'xz',
                 'busybox_applets': applets, 'ufs_host': 'disabled in final config',
                 'runtime_storage': 'never mounted; fallback BLKROSET guard; no disk-write operations',
-                'modules': rebuilt_closure, 'runtime_verification': 'native ARM Python imports + UI headless status action',
+                'modules': rebuilt_closure, 'runtime_verification': 'native ARM Python imports + UI status/8 transforms/touch keyboard + synthetic screenshots',
                 'hardware_gates': ['ABL temporary boot', 'DRM fbdev/backlight', 'Novatek evdev/transform/four corners',
                                    'USB Type-C/UDC/host enumeration', 'WCN7850 QMI/BDF/radio association', 'DHCP/DNS/TLS',
                                    '16 GB SKU live MemTotal/CPU report'],

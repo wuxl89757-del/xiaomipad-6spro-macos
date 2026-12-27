@@ -15,6 +15,8 @@ import sys
 import threading
 import time
 
+from proxy_config import MAX_PROXY_TEXT, normalize_proxy
+
 RUN = Path('/run/sheng-diag')
 SYS = Path('/sys')
 BLKROSET, BLKROGET = 0x125d, 0x125e
@@ -26,11 +28,13 @@ WPA = None
 BUILD_EPOCH = 0
 PROBE_PROGRAM = ['/usr/bin/python3.12', '/opt/sheng-diag/probe.py']
 PROBE_TIMEOUT = 12
+SESSION_PROXY = ''
+SESSION_PROXY_DRAFT = ''
 
 
-def run(argv, timeout=20):
+def run(argv, timeout=20, input_text=None):
     """All callers supply a fixed executable and argument schema. Output stays in RAM."""
-    return subprocess.run(argv, capture_output=True, text=True, timeout=timeout, check=True).stdout
+    return subprocess.run(argv, input=input_text, capture_output=True, text=True, timeout=timeout, check=True).stdout
 
 
 def event(code):
@@ -52,7 +56,27 @@ def summary():
     state['cpus_online'] = os.cpu_count()
     state['kernel'] = os.uname().release
     state['timezone'] = 'Asia/Shanghai'
+    state.update(session_proxy_status())
     return state
+
+
+def session_proxy_status():
+    with LOCK:
+        return {'proxy_enabled': bool(SESSION_PROXY), 'proxy_type': 'http' if SESSION_PROXY else 'direct'}
+
+
+def gui_private_state():
+    # Only sent to the local GUI stdin, never to USB status/log export.
+    with LOCK:
+        return {'proxy_text': SESSION_PROXY_DRAFT}
+
+
+def configure_proxy(value):
+    global SESSION_PROXY, SESSION_PROXY_DRAFT
+    normalized = normalize_proxy(value)
+    with LOCK:
+        SESSION_PROXY, SESSION_PROXY_DRAFT = normalized, value
+    return session_proxy_status()
 
 
 def protect_storage(sys=SYS, dev=Path('/dev'), ioctl=fcntl.ioctl):
@@ -229,10 +253,17 @@ def https_probe():
         STATE['clock'] = 'fresh build epoch fallback (certificate validation enabled)'
     # subprocess.run kills and waits for this owned child on timeout. DNS, TLS,
     # redirects and body reads are all inside that single total process deadline.
-    result = json.loads(run(PROBE_PROGRAM, timeout=PROBE_TIMEOUT))
-    if (set(result) != {'https_status', 'bytes', 'tls_verified'} or
+    with LOCK:
+        proxy = SESSION_PROXY
+    control = json.dumps({'proxy': proxy}, ensure_ascii=True)
+    if len(control.encode()) > 512:
+        raise RuntimeError('invalid-probe-control')
+    result = json.loads(run(PROBE_PROGRAM, timeout=PROBE_TIMEOUT, input_text=control))
+    if (set(result) != {'https_status', 'bytes', 'tls_verified', 'proxy_enabled', 'dns_scope'} or
             not isinstance(result['https_status'], int) or result['tls_verified'] is not True or
-            not isinstance(result['bytes'], int) or not 0 <= result['bytes'] <= 65536):
+            not isinstance(result['bytes'], int) or not 0 <= result['bytes'] <= 65536 or
+            result['proxy_enabled'] is not bool(proxy) or
+            result['dns_scope'] != ('proxy-mediated' if proxy else 'local-origin')):
         raise RuntimeError('invalid-probe-result')
     return result
 
@@ -243,14 +274,28 @@ def dispatch(message, local=False):
         raise ValueError('invalid-request')
     op = message['op']
     keys = {'status': {'op'}, 'logs': {'op'}, 'scan': {'op'}, 'join': {'op', 'ssid', 'password'},
-            'probe': {'op'}, 'corner': {'op', 'corner'}, 'transform': {'op', 'value'}}
-    if op not in keys or set(message) != keys[op]:
+            'probe': {'op'}, 'proxy': {'op', 'value'}, 'ui_proxy': {'op', 'value'},
+            'corner': {'op', 'corner'}, 'transform': {'op', 'value'}}
+    allowed = op in keys and (set(message) == keys[op] or
+                              (op in ('join', 'probe') and set(message) == keys[op] | {'proxy'}))
+    if not allowed or (op == 'ui_proxy' and not local):
         raise ValueError('unsupported-operation-or-fields')
     if op == 'status':
         return summary()
     if op == 'logs':
         return {'events': (RUN / 'events.jsonl').read_text()[-32768:]}
     storage_ok()
+    if op == 'ui_proxy':
+        # An unfinished value is only a RAM draft. It never configures networking.
+        # This preserves text through GUI restarts without accepting an invalid proxy.
+        global SESSION_PROXY_DRAFT
+        value = message['value']
+        if (not isinstance(value, str) or len(value) > MAX_PROXY_TEXT or
+                any(ord(c) < 32 or ord(c) == 127 for c in value)):
+            raise ValueError('invalid-proxy-draft')
+        with LOCK:
+            SESSION_PROXY_DRAFT = value
+        return session_proxy_status()
     if op == 'corner':
         if message['corner'] not in ('top-left', 'top-right', 'bottom-left', 'bottom-right'):
             raise ValueError('invalid-corner')
@@ -265,6 +310,10 @@ def dispatch(message, local=False):
         (RUN / 'touch-transform').write_text(message['value'])
         return {'transform': message['value'], 'requires_gui_restart': True}
     with OP_LOCK:
+        if op == 'proxy':
+            return configure_proxy(message['value'])
+        if op in ('join', 'probe') and 'proxy' in message:
+            configure_proxy(message['proxy'])
         if op == 'scan':
             results = wpa().scan()
             # Network names are for this RAM UI/USB response only; never log or upload them.
@@ -277,7 +326,8 @@ def dispatch(message, local=False):
             result = network_status()
             return result if local else {k: bool(v) for k, v in result.items()}
         result = https_probe()
-        STATE['network'] = 'DNS + verified HTTPS successful'
+        STATE['network'] = ('Verified HTTPS via HTTP proxy; origin DNS by proxy' if result['proxy_enabled']
+                            else 'Local origin DNS + verified HTTPS successful')
         event('https-probe-ok')
         return result
 
@@ -368,13 +418,15 @@ def gui_worker():
                 ui.stdin.write(json.dumps(value, ensure_ascii=False) + '\n')
                 ui.stdin.flush()
             try:
-                update({'status': summary()})
+                update({'status': summary(), 'ui': gui_private_state()})
                 for line in ui.stdout:
                     if len(line) > 4096:
                         continue
                     try:
                         msg = json.loads(line)
                         reply = safe_reply(msg, True)
+                        # Draft acknowledgements must not echo stale text over a
+                        # user who has already typed the next character.
                         update({'status': summary(), **reply})
                         if msg.get('op') == 'transform' and reply['ok']:
                             restart = True

@@ -14,6 +14,7 @@
 #define LV_USE_ASSERT_MALLOC 1
 
 #define LV_FONT_MONTSERRAT_14 1
+#define LV_FONT_MONTSERRAT_40 1
 #define LV_USE_TINY_TTF 1
 #define LV_TINY_TTF_FILE_SUPPORT 0
 /* Glyph bitmaps at 3048x2032 are large; keep every glyph the screens use cached. */

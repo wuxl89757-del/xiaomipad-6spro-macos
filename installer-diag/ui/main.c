@@ -117,6 +117,10 @@ static int test_line(cJSON *j)
         advance((uint32_t)v->valueint);
     } else if ((v = cJSON_GetObjectItem(j, "shot"))) {
         write_shot(v->valuestring);
+    } else if (cJSON_IsTrue(cJSON_GetObjectItem(j, "inspect_inputs"))) {
+        ui_test_inputs();
+    } else if (cJSON_IsTrue(cJSON_GetObjectItem(j, "fixture"))) {
+        ui_test_fixture();
     } else {
         return 0;
     }

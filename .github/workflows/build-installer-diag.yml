@@ -56,4 +56,6 @@ jobs:
             dist/installer-diag/kernel.config
             dist/installer-diag/modules.json
             dist/installer-diag/sheng.dts
+            dist/installer-diag/ui-test*.png
+            dist/installer-diag/ui-test-fixtures.json
             dist/installer-diag/*.log

@@ -13,5 +13,7 @@ void ui_send(cJSON *msg);
 
 /* Centre of the first label showing s, for headless test runs. */
 int ui_locate(const char *s, lv_point_t *pt);
+void ui_test_inputs(void);
+void ui_test_fixture(void);
 
 #endif

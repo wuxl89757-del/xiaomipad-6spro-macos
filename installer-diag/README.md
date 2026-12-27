@@ -23,9 +23,11 @@ Primary release 7.3.4 at kernel commit `87ac0f2347eb433933841e6854950dd90e96e6b2
 
 The primary image proves an Android boot v0 wrapper containing `Image.gz` followed by the sheng DTB, with 4096-byte pages, kernel address `0x8000`, tags address `0x01e00000`, and no external ramdisk. It does **not** establish a safe external initrd address. The diagnostic therefore rebuilds that exact source and configuration, disables the internal UFS host, and embeds the new initramfs with `CONFIG_INITRAMFS_SOURCE`. It keeps the proven wrapper addresses and keeps external ramdisk address/size at zero. It replaces the original `root=PARTLABEL=userdata` command line with the RAM diagnostic command line.
 
-The first build pass produces the matching kernel and the 20 selected modules in the pinned reference dependency closure. The second embeds the staged rootfs without changing those module ABI options. The builder checks every module's vermagic, runs `depmod`, verifies the resulting dependency closure, and never strips signatures, force-loads a module or bypasses a kernel module check. The upstream configuration has module signing and modversions disabled; the builder does not claim it contains signed modules.
+The first build pass uses the staged RAM root so the actual XZ compression choice remains selected while producing the matching kernel and 20 selected modules in the pinned reference dependency closure. Its intermediate incomplete-root Image is never exported or booted. After adding those modules and notices, the second pass forces regeneration of both generated CPIO and compressed archive from the completed root. The parsed module/final configs must agree except for the documented initramfs source path, which is the same in both current passes. The builder checks every module's vermagic, runs `depmod`, verifies the resulting dependency closure, and never strips signatures, force-loads a module or bypasses a kernel module check. The upstream configuration has module signing and modversions disabled; the builder does not claim it contains signed modules.
 
 The new v0 image is parsed back after packing. Its payload, every address, page size, command line, absent second stage/ramdisk, version and length are checked, and its size must be strictly below the actual 192 MiB boot partition. No untouched released ramdisk is used. No Apple/macOS binaries are downloaded or packaged.
+
+The next candidate combines the requested proxy/keyboard follow-up with a separate loading-space experiment: the embedded initramfs uses the exact kernel's XZ recipe, while the outer kernel remains `Image.gz`. All root files are retained. This combination is not a single-variable causal test, and no target loader memory window or 96 MiB limit is established. The manifest records `initramfs_compression`, the actual compressed `kernel_image_gzip_bytes`, raw `kernel_image_file_bytes`, and ARM64-header effective `kernel_image_memory_bytes`; no size estimate is substituted for a rebuilt measurement. Native build/inspection and actual Linux entry remain gates.
 
 ## RAM and storage boundaries
 
@@ -62,6 +64,28 @@ The supplicant control-socket design comes from the pinned donor. It supports op
 The probe is fixed to `https://example.com/`, uses the bundled pinned CA roots and default TLS certificate validation, disables proxy inheritance, resolves DNS, times out after 12 seconds and accepts at most 64 KiB into `/run/sheng-diag/probe.bin`. It never uploads an SSID, device ID, public IP, credential or probe body.
 
 A fresh, recorded build epoch is the fallback when the RTC is behind; the UI explicitly labels this clock source. This is not authenticated current time or proof of a working RTC. Certificates remain verified and may fail if the image becomes stale or the clock is otherwise wrong. No HTTP clock rewrite, `curl -k`, TLS bypass or silent certificate acceptance is used. Locale defaults to bilingual Simplified Chinese and timezone to `Asia/Shanghai`.
+
+## Optional HTTP proxy and touch keyboard
+
+The HTTP proxy field starts empty on every new boot. Empty means direct connection and does not inherit ambient proxy settings. Enter `host:port`, an IPv4 endpoint, bracketed IPv6 such as `[2001:db8::1]:8080`, or the equivalent `http://host:port` form. Only HTTP CONNECT proxies without authentication are supported; whitespace, controls, user information, paths, query/fragment, malformed hosts/ports, HTTPS proxy URLs and SOCKS URLs are rejected. No proxy certificate is installed or trusted automatically.
+
+Tap SSID, password or proxy to select the field that receives the existing LVGL keyboard. `1#` opens digits and slash; `abc` returns to letters, colon and period. The visible Backspace and Clear controls edit the selected field. Password text remains masked and is erased from the UI after Join.
+
+Proxy text is a private RAM draft while typing; Join or Probe validates and applies it. Ordinary status/errors leave the field unchanged, and GUI restarts restore the draft from the RAM owner. No proxy text is written to persistent storage. Proxy-enabled/type booleans are the only proxy information exported through status/logs; the local GUI can display its user's own endpoint. Blank Join/Probe input clears the accepted proxy and restores direct mode.
+
+Existing `join` and `probe` request schemas remain accepted. A session proxy can also be configured explicitly, or supplied atomically to Join/Probe:
+
+```json
+{"op":"proxy","value":"proxy.example:8080"}
+{"op":"probe","proxy":""}
+{"op":"join","ssid":"LOCAL INPUT ONLY","password":"LOCAL INPUT ONLY","proxy":"proxy.example:8080"}
+```
+
+`{"op":"ui_proxy","value":"..."}` is a strict local-GUI-only draft operation and is rejected on USB. It does not enable networking or accept a malformed endpoint for use.
+
+The fixed probe child receives only a normalized proxy through capped 512-byte stdin JSON, never shell interpolation, command-line arguments or exported logs. Explicit proxy routing is honored even if ambient `NO_PROXY` exists. A proxy can resolve the origin name, so proxy-mediated HTTPS does not require a separate successful local lookup of `example.com`; its success is labelled **origin DNS by proxy**, not proof of local origin DNS. A proxy hostname itself still needs local resolution; an IP proxy endpoint avoids that requirement. The 12-second total child deadline, origin CA/hostname validation, fixed HTTPS endpoint, redirect refusal and 64 KiB RAM body limit remain in force.
+
+CI runs the actual native headless LVGL pointer/keyboard tests before kernel compilation, including typing distinct password/proxy text, focus switching, slash/colon/digits, backspace, clear, masking, local protocol output and GUI-process restart restoration. It captures three lossless 3048×2032 PNGs and labelled synthetic-fixture metadata. These are public synthetic CI inputs, not device measurements or runtime credentials. The new interaction/render tests and physical proxy/keyboard behavior remain unverified until the corresponding CI/device results exist.
 
 ## Evidence still required
 
