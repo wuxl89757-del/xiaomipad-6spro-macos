@@ -1,0 +1,192 @@
+{
+  "description": "Metadata extracted from exact pinned firmware f8cd578 and Mu b8d46c7/cfb9372. Declaration names only; no security settings or key bytes are copied or modified.",
+  "pcd_packages": {
+    "gArmPlatformTokenSpaceGuid.PcdCPUCorePrimaryStackSize": "ArmPlatformPkg/ArmPlatformPkg.dec",
+    "gArmPlatformTokenSpaceGuid.PcdCPUCoresStackBase": "ArmPlatformPkg/ArmPlatformPkg.dec",
+    "gArmPlatformTokenSpaceGuid.PcdClusterCount": "ArmPlatformPkg/ArmPlatformPkg.dec",
+    "gArmPlatformTokenSpaceGuid.PcdCoreCount": "ArmPlatformPkg/ArmPlatformPkg.dec",
+    "gArmTokenSpaceGuid.PcdGicDistributorBase": "ArmPkg/ArmPkg.dec",
+    "gArmTokenSpaceGuid.PcdGicRedistributorsBase": "ArmPkg/ArmPkg.dec",
+    "gArmTokenSpaceGuid.PcdSystemMemoryBase": "ArmPkg/ArmPkg.dec",
+    "gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultCreatorId": "MdeModulePkg/MdeModulePkg.dec",
+    "gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultCreatorRevision": "MdeModulePkg/MdeModulePkg.dec",
+    "gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemId": "MdeModulePkg/MdeModulePkg.dec",
+    "gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemRevision": "MdeModulePkg/MdeModulePkg.dec",
+    "gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemTableId": "MdeModulePkg/MdeModulePkg.dec",
+    "gEfiMdeModulePkgTokenSpaceGuid.PcdBootManagerInBootOrder": "MdeModulePkg/MdeModulePkg.dec",
+    "gEfiMdeModulePkgTokenSpaceGuid.PcdBootManagerMenuFile": "MdeModulePkg/MdeModulePkg.dec",
+    "gEfiMdeModulePkgTokenSpaceGuid.PcdConInConnectOnDemand": "MdeModulePkg/MdeModulePkg.dec",
+    "gEfiMdeModulePkgTokenSpaceGuid.PcdConOutGopSupport": "MdeModulePkg/MdeModulePkg.dec",
+    "gEfiMdeModulePkgTokenSpaceGuid.PcdEmuVariableNvModeEnable": "MdeModulePkg/MdeModulePkg.dec",
+    "gEfiMdeModulePkgTokenSpaceGuid.PcdFirmwareVendor": "MdeModulePkg/MdeModulePkg.dec",
+    "gEfiMdeModulePkgTokenSpaceGuid.PcdFirmwareVersionString": "MdeModulePkg/MdeModulePkg.dec",
+    "gEfiMdeModulePkgTokenSpaceGuid.PcdInstallAcpiSdtProtocol": "MdeModulePkg/MdeModulePkg.dec",
+    "gEfiMdeModulePkgTokenSpaceGuid.PcdMaxVariableSize": "MdeModulePkg/MdeModulePkg.dec",
+    "gEfiMdeModulePkgTokenSpaceGuid.PcdPlatformRecoverySupport": "MdeModulePkg/MdeModulePkg.dec",
+    "gEfiMdeModulePkgTokenSpaceGuid.PcdResetOnMemoryTypeInformationChange": "MdeModulePkg/MdeModulePkg.dec",
+    "gEfiMdeModulePkgTokenSpaceGuid.PcdSupportUpdateCapsuleReset": "MdeModulePkg/MdeModulePkg.dec",
+    "gEfiMdeModulePkgTokenSpaceGuid.PcdVideoHorizontalResolution": "MdeModulePkg/MdeModulePkg.dec",
+    "gEfiMdeModulePkgTokenSpaceGuid.PcdVideoVerticalResolution": "MdeModulePkg/MdeModulePkg.dec",
+    "gEfiMdePkgTokenSpaceGuid.PcdComponentName2Disable": "MdePkg/MdePkg.dec",
+    "gEfiMdePkgTokenSpaceGuid.PcdComponentNameDisable": "MdePkg/MdePkg.dec",
+    "gEfiMdePkgTokenSpaceGuid.PcdDebugClearMemoryValue": "MdePkg/MdePkg.dec",
+    "gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel": "MdePkg/MdePkg.dec",
+    "gEfiMdePkgTokenSpaceGuid.PcdDebugPropertyMask": "MdePkg/MdePkg.dec",
+    "gEfiMdePkgTokenSpaceGuid.PcdDriverDiagnostics2Disable": "MdePkg/MdePkg.dec",
+    "gEfiMdePkgTokenSpaceGuid.PcdDriverDiagnosticsDisable": "MdePkg/MdePkg.dec",
+    "gEfiMdePkgTokenSpaceGuid.PcdMaximumAsciiStringLength": "MdePkg/MdePkg.dec",
+    "gEfiMdePkgTokenSpaceGuid.PcdMaximumLinkedListLength": "MdePkg/MdePkg.dec",
+    "gEfiMdePkgTokenSpaceGuid.PcdMaximumUnicodeStringLength": "MdePkg/MdePkg.dec",
+    "gEfiMdePkgTokenSpaceGuid.PcdPerformanceLibraryPropertyMask": "MdePkg/MdePkg.dec",
+    "gEfiMdePkgTokenSpaceGuid.PcdPlatformBootTimeOut": "MdePkg/MdePkg.dec",
+    "gEfiMdePkgTokenSpaceGuid.PcdPostCodePropertyMask": "MdePkg/MdePkg.dec",
+    "gEfiMdePkgTokenSpaceGuid.PcdReportStatusCodePropertyMask": "MdePkg/MdePkg.dec",
+    "gEfiMdePkgTokenSpaceGuid.PcdSpinLockTimeout": "MdePkg/MdePkg.dec",
+    "gEfiMdePkgTokenSpaceGuid.PcdUefiLibMaxPrintBufferSize": "MdePkg/MdePkg.dec",
+    "gEmbeddedTokenSpaceGuid.PcdMemoryTypeEfiACPIMemoryNVS": "EmbeddedPkg/EmbeddedPkg.dec",
+    "gEmbeddedTokenSpaceGuid.PcdMemoryTypeEfiACPIReclaimMemory": "EmbeddedPkg/EmbeddedPkg.dec",
+    "gEmbeddedTokenSpaceGuid.PcdMemoryTypeEfiBootServicesCode": "EmbeddedPkg/EmbeddedPkg.dec",
+    "gEmbeddedTokenSpaceGuid.PcdMemoryTypeEfiBootServicesData": "EmbeddedPkg/EmbeddedPkg.dec",
+    "gEmbeddedTokenSpaceGuid.PcdMemoryTypeEfiLoaderCode": "EmbeddedPkg/EmbeddedPkg.dec",
+    "gEmbeddedTokenSpaceGuid.PcdMemoryTypeEfiLoaderData": "EmbeddedPkg/EmbeddedPkg.dec",
+    "gEmbeddedTokenSpaceGuid.PcdMemoryTypeEfiReservedMemoryType": "EmbeddedPkg/EmbeddedPkg.dec",
+    "gEmbeddedTokenSpaceGuid.PcdMemoryTypeEfiRuntimeServicesCode": "EmbeddedPkg/EmbeddedPkg.dec",
+    "gEmbeddedTokenSpaceGuid.PcdMemoryTypeEfiRuntimeServicesData": "EmbeddedPkg/EmbeddedPkg.dec",
+    "gEmbeddedTokenSpaceGuid.PcdPrePiProduceMemoryTypeInformationHob": "EmbeddedPkg/EmbeddedPkg.dec",
+    "gMsCorePkgTokenSpaceGuid.PcdDefaultDb": "MsCorePkg/MsCorePkg.dec",
+    "gMsCorePkgTokenSpaceGuid.PcdDefaultDbx": "MsCorePkg/MsCorePkg.dec",
+    "gMsCorePkgTokenSpaceGuid.PcdDefaultKek": "MsCorePkg/MsCorePkg.dec",
+    "gMsCorePkgTokenSpaceGuid.PcdDefaultPk": "MsCorePkg/MsCorePkg.dec",
+    "gMsGraphicsPkgTokenSpaceGuid.PcdPostBackgroundColoringSkipCount": "MsGraphicsPkg/MsGraphicsPkg.dec",
+    "gQcomPkgTokenSpaceGuid.PcdBuildXblHobs": "QcomPkg/QcomPkg.dec",
+    "gQcomPkgTokenSpaceGuid.PcdDestinationVmCount": "QcomPkg/QcomPkg.dec",
+    "gQcomPkgTokenSpaceGuid.PcdPlatformType": "QcomPkg/QcomPkg.dec",
+    "gSiliciumPkgTokenSpaceGuid.PcdFrameBufferColorDepth": "SiliciumPkg/SiliciumPkg.dec",
+    "gSiliciumPkgTokenSpaceGuid.PcdFrameBufferDelay": "SiliciumPkg/SiliciumPkg.dec",
+    "gSiliciumPkgTokenSpaceGuid.PcdFrameBufferFontScale": "SiliciumPkg/SiliciumPkg.dec",
+    "gSiliciumPkgTokenSpaceGuid.PcdFrameBufferHeight": "SiliciumPkg/SiliciumPkg.dec",
+    "gSiliciumPkgTokenSpaceGuid.PcdFrameBufferWidth": "SiliciumPkg/SiliciumPkg.dec",
+    "gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorModel": "SiliciumPkg/SiliciumPkg.dec",
+    "gSiliciumPkgTokenSpaceGuid.PcdSmbiosProcessorPartNumber": "SiliciumPkg/SiliciumPkg.dec",
+    "gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemBoardModel": "SiliciumPkg/SiliciumPkg.dec",
+    "gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemManufacturer": "SiliciumPkg/SiliciumPkg.dec",
+    "gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemModel": "SiliciumPkg/SiliciumPkg.dec",
+    "gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailModel": "SiliciumPkg/SiliciumPkg.dec",
+    "gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailSku": "SiliciumPkg/SiliciumPkg.dec"
+  },
+  "dec_blob_shas": {
+    "MdePkg/MdePkg.dec": "b2c413eabd8b83e42fbcdb31f02a0d085276325e",
+    "MdeModulePkg/MdeModulePkg.dec": "750dcb12007bcd31f614afc0d438ba124b0d023d",
+    "ArmPkg/ArmPkg.dec": "f9aed31129688410b5487a31a325b586bc44ca2a",
+    "ArmPlatformPkg/ArmPlatformPkg.dec": "41c0673acaad289f91071dcdb8277de74cbe9e00",
+    "EmbeddedPkg/EmbeddedPkg.dec": "1f6033cc84f690514066e451e2e5bde56b4e55da",
+    "MsCorePkg/MsCorePkg.dec": "72e6144e51fabb1734389027fb3b25eaeb01ed02",
+    "MsGraphicsPkg/MsGraphicsPkg.dec": "b70659dfd70cd071d0f8354af9780e80632e6112",
+    "QcomPkg/QcomPkg.dec": "910ed576a203ff789902a6930f9e746570112d5f",
+    "SiliciumPkg/SiliciumPkg.dec": "6f9dcdedae1b156d90b5d6ae384e666fb47dd039"
+  },
+  "existing_inf_packages": {
+    "SiliciumPkg/Sec/Sec.inf": {
+      "packages": [
+        "ArmPkg/ArmPkg.dec",
+        "MdePkg/MdePkg.dec",
+        "ArmPlatformPkg/ArmPlatformPkg.dec",
+        "MdeModulePkg/MdeModulePkg.dec",
+        "EmbeddedPkg/EmbeddedPkg.dec",
+        "SiliciumPkg/SiliciumPkg.dec"
+      ],
+      "sha": "3a0a8a972c7342544c12b1c29b08089cd1cc112f"
+    },
+    "SiliciumPkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf": {
+      "packages": [
+        "ArmPkg/ArmPkg.dec",
+        "MdePkg/MdePkg.dec",
+        "MdeModulePkg/MdeModulePkg.dec",
+        "SiliciumPkg/SiliciumPkg.dec"
+      ],
+      "sha": "5f4255436a486300395271d085d8b515b7cb0087"
+    },
+    "shengPkg/Drivers/ShengKeyInputDxe/ShengKeyInputDxe.inf": {
+      "packages": [
+        "MdePkg/MdePkg.dec"
+      ],
+      "sha": "8d1811ff2bb83bc317c9fadb51f342606e1089a7"
+    },
+    "QcomPkg/Library/PlatformPeiLib/PlatformPeiLib.inf": {
+      "packages": [
+        "ArmPkg/ArmPkg.dec",
+        "MdePkg/MdePkg.dec",
+        "QcomPkg/QcomPkg.dec",
+        "SiliciumPkg/SiliciumPkg.dec"
+      ],
+      "sha": "28b6851aad86ecd9d75b02fc7e7d33ca0e335a30"
+    },
+    "MdeModulePkg/Core/Dxe/DxeMain.inf": {
+      "packages": [
+        "MdePkg/MdePkg.dec",
+        "MdeModulePkg/MdeModulePkg.dec"
+      ],
+      "sha": "fa21505df8f2be061644fc1eb0fa8fcb3d041488"
+    },
+    "MdeModulePkg/Universal/PCD/Dxe/Pcd.inf": {
+      "packages": [
+        "MdePkg/MdePkg.dec",
+        "MdeModulePkg/MdeModulePkg.dec"
+      ],
+      "sha": "83a61ccc25c88ca8ac3a8f5f853f538aa2e910fc"
+    },
+    "MdeModulePkg/Core/RuntimeDxe/RuntimeDxe.inf": {
+      "packages": [
+        "MdePkg/MdePkg.dec"
+      ],
+      "sha": "694c7690fa191444c45fad0cf3e6f613230d5850"
+    },
+    "ArmPkg/Drivers/CpuDxe/CpuDxe.inf": {
+      "packages": [
+        "ArmPkg/ArmPkg.dec",
+        "EmbeddedPkg/EmbeddedPkg.dec",
+        "MdePkg/MdePkg.dec",
+        "MdeModulePkg/MdeModulePkg.dec",
+        "UefiCpuPkg/UefiCpuPkg.dec"
+      ],
+      "sha": "1dc49a37f7da170f8140ed430fb3ce77be62de64"
+    },
+    "ArmPkg/Drivers/ArmGicDxe/ArmGicDxe.inf": {
+      "packages": [
+        "MdePkg/MdePkg.dec",
+        "EmbeddedPkg/EmbeddedPkg.dec",
+        "ArmPkg/ArmPkg.dec"
+      ],
+      "sha": "b013063cad2e542289263a1c7b1a0f829c2e1d49"
+    },
+    "EmbeddedPkg/MetronomeDxe/MetronomeDxe.inf": {
+      "packages": [
+        "MdePkg/MdePkg.dec",
+        "EmbeddedPkg/EmbeddedPkg.dec"
+      ],
+      "sha": "226d79dba14e51b2909a31f7fd5d85ade67f62f2"
+    },
+    "ArmPkg/Drivers/TimerDxe/TimerDxe.inf": {
+      "packages": [
+        "MdePkg/MdePkg.dec",
+        "EmbeddedPkg/EmbeddedPkg.dec",
+        "ArmPkg/ArmPkg.dec",
+        "ArmPlatformPkg/ArmPlatformPkg.dec"
+      ],
+      "sha": "8b2d4b0fab3a5266e24e2b62ac5ca817d65efa9b"
+    },
+    "MdeModulePkg/Universal/DevicePathDxe/DevicePathDxe.inf": {
+      "packages": [
+        "MdePkg/MdePkg.dec",
+        "MdeModulePkg/MdeModulePkg.dec"
+      ],
+      "sha": "0b8ea7267832b7a541f6a930d9a4bc0fc5ebc26d"
+    }
+  },
+  "included_pcds": [
+    "gMsCorePkgTokenSpaceGuid.PcdDefaultDb",
+    "gMsCorePkgTokenSpaceGuid.PcdDefaultDbx",
+    "gMsCorePkgTokenSpaceGuid.PcdDefaultKek",
+    "gMsCorePkgTokenSpaceGuid.PcdDefaultPk"
+  ]
+}

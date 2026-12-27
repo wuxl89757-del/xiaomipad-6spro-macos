@@ -185,6 +185,13 @@ def stage(root, preview, anchor_file):
             # Unused application-library mapping otherwise requires the full core
             # package path during DSC resolution. This profile has no application.
             stripped = checked_replace(stripped, '  UniXNULib|UniXNUPkg/Library/UniXNULib/UniXNULib.inf\n', '', 'unused UniXNULib')
+            # Minimal runtime modules no longer consume these DEC packages, but
+            # inherited SecureBoot-Keys and graphics PCD settings still do. Mu's
+            # DSC [Packages] makes declarations visible without adding a driver
+            # or changing any setting, library mapping or preview source.
+            stripped += ('\n[Packages]\n'
+                         '  MsCorePkg/MsCorePkg.dec\n'
+                         '  MsGraphicsPkg/MsGraphicsPkg.dec\n')
         edits[name] = stripped + (minimal_components() if name == DSCS[0] else '')
     source = (root / KEY / 'ShengKeyInputDxe.c').read_text(encoding='utf-8')
     begin = source.index('// The console stack only splits')

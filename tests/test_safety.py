@@ -1,7 +1,9 @@
 """Exercise isolated staging against actual f8cd578 reference files."""
 import importlib.util
+import json
 from pathlib import Path
 import shutil
+import re
 import struct
 import sys
 import tempfile
@@ -92,6 +94,30 @@ class StagingTests(unittest.TestCase):
         (self.preview / 'Preview.c').write_text('void p(void) { gRT->SetVariable(0); }')
         with self.assertRaisesRegex(ValueError, 'forbidden'):
             stage.stage(self.tree, self.preview, ROOT / 'upstream-anchors.json')
+
+    def test_retained_pcd_settings_have_reachable_declaration_packages(self):
+        # Removing all consumers of a DEC must not orphan inherited PCD settings.
+        # Facts come from actual pinned DEC/INF metadata, independently of staging.
+        stage = module('stage_preview')
+        stage.stage(self.tree, self.preview, ROOT / 'upstream-anchors.json')
+        facts = json.loads((ROOT / 'tests/fixtures/pcd-metadata.json').read_text())
+        retained = set(facts['included_pcds'])
+        reachable = set()
+        for name in stage.DSCS:
+            text = (self.tree / name).read_text()
+            retained.update(re.findall(r'^\s*(g\w+\.Pcd\w+)\s*\|', text, re.M))
+            for part in re.split(r'(?m)^\s*\[', text)[1:]:
+                title, _, body = part.partition(']')
+                if title.strip().lower() == 'packages':
+                    reachable.update(re.findall(r'^\s*(\S+\.dec)\s*$', body, re.M))
+        for info in facts['existing_inf_packages'].values():
+            reachable.update(info['packages'])
+        self.assertTrue(retained, 'regression fixture must exercise retained PCDs')
+        unknown = retained - facts['pcd_packages'].keys()
+        self.assertFalse(unknown, 'PCD owner snapshot missing: ' + repr(sorted(unknown)))
+        missing = {pcd: facts['pcd_packages'][pcd] for pcd in retained
+                   if facts['pcd_packages'][pcd] not in reachable}
+        self.assertFalse(missing, 'retained PCD declaration package is unreachable: ' + repr(missing))
 
 
 class BootImageTests(unittest.TestCase):
