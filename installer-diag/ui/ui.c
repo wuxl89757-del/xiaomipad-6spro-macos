@@ -99,8 +99,13 @@ static void focus(lv_event_t *e)
 static void clear_field(lv_event_t *e)
 {
     (void)e;
-    if (focused_field)
+    if (focused_field) {
         lv_textarea_set_text(focused_field, "");
+        /* Pinned LVGL emits no change event for empty set_text with max_length.
+         * Use the existing guarded callback to sync this explicit user clear. */
+        if (focused_field == proxy)
+            lv_obj_send_event(proxy, LV_EVENT_VALUE_CHANGED, NULL);
+    }
 }
 
 static void backspace_field(lv_event_t *e)
