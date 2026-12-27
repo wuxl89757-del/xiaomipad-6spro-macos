@@ -1,0 +1,48 @@
+name: Build sheng picker preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sheng-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out preview source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0, official ref verified
+        with:
+          persist-credentials: false
+      - name: Install Ubuntu build dependencies
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential clang-18 llvm-18 lld-18 uuid-dev nasm device-tree-compiler python3.12 python3.12-venv git ca-certificates
+          python3.12 -m venv .venv
+          .venv/bin/python -m pip install --disable-pip-version-check antlr4-python3-runtime==4.13.2 pefile==2024.8.26
+      - name: Build and inspect firmware-only preview
+        shell: bash
+        run: |
+          source .venv/bin/activate
+          bash scripts/build-preview.sh
+      - name: Upload preview artifacts and logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2, official ref verified
+        with:
+          name: sheng-picker-preview-16gb
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            dist/sheng-picker-preview-16gb.img
+            dist/SHENG_EFI.fd
+            dist/manifest.json
+            dist/SHA256SUMS
+            dist/logs/*.log

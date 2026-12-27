@@ -1,0 +1,17 @@
+{
+  "Platforms/Xiaomi/shengPkg/sheng.dsc": "2c90727e7dd72a39af6b764eb0b4ed2de602d79fe6da088f27c8e5318d4a4646",
+  "Platforms/Xiaomi/shengPkg/sheng.fdf": "0554c765ff1ec5d2989ba006818b30c5ef61aa6a559990fb511cfa849235af32",
+  "Silicon/Qualcomm/KailuaPkg/KailuaPkg.dsc.inc": "52efb45e7e73f6647dfbebd5ca191d39453e0718a501f4a012cfcd2ff014b713",
+  "Silicon/Qualcomm/QcomPkg/QcomPkg.dsc.inc": "5f68deef53401b7b51b7a69d40f779a7bc514789e75f31a31abb9ad2fa110bb8",
+  "Silicon/Silicium/SiliciumPkg/SiliciumPkg.dsc.inc": "82f76ccf6e6341caeda867ad42d2bd8a34bba00dbeb4282bdf5a5bbc2875c8b8",
+  "Platforms/Xiaomi/shengPkg/Drivers/ShengKeyInputDxe/ShengKeyInputDxe.c": "3eb2322435fcac2911e1d5a70dabb9b3d4715569a563f4646e16a231e332e8e5",
+  "Platforms/Xiaomi/shengPkg/Drivers/ShengKeyInputDxe/ShengKeyInputDxe.inf": "2e0e0b2dcb042f3350a256cffb2e6b08bba94e4f17431724975e2feff14208fd",
+  "Platforms/Xiaomi/shengPkg/Drivers/ShengKeyInputDxe/ShengSpmiKeys.h": "5d5dce1b7352407a8b565ca73c3d848257a380d967354708353bd4c05e835128",
+  "Platforms/Xiaomi/shengPkg/Library/MemoryMapLib/MemoryMapLib.c": "9bcab54a47cb95b964c59e0920853c2545de13fc1c8deedd5a0fb19355aee1fd",
+  "Platforms/Xiaomi/shengPkg/Library/MemoryMapLib/ShengMemoryMap.h": "63286814d2c5f19f6bb171c19d090dfe797568476a0cf836aae5af1fa800c6dc",
+  "Platforms/Xiaomi/shengPkg/Library/PlatformSecLib/PlatformSec.c": "fdd7250fa75615d7f5ab4c4983b1c5157ef1eeef5003ec94a1bc093421608486",
+  "Platforms/Xiaomi/shengPkg/Library/PlatformSecLib/AArch64/PlatformHelper.S": "a550e2262b9426ae46e2e1da5225ec57d1a1740c0ed79845c06c5f4ed6137db8",
+  "Silicon/Silicium/SiliciumPkg/Drivers/SimpleFbDxe/SimpleFb.c": "926136fbf45aef45fda9a18c797e21cc361c2dbe34003176eadf9e98034a05d6",
+  "BootShim/BootShim.S": "7d4644a567cab186818c542692dbae559d2e1cea8ed2020d48171f6894ab444e",
+  "Silicon/Silicium/SiliciumPkg/Common.fdf.inc": "20a0aeb14304c5fc6678985ea413701d9288fe3971dc43dadcc9d03c6feac2a7"
+}

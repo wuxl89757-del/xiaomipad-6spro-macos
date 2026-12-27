@@ -1,0 +1,40 @@
+## @file
+# Standalone graphical smoke test. No operating-system handoff.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = ShengPickerPreviewDxe
+  FILE_GUID                      = F29F61BD-DF77-4979-8C81-10C84A94AE2A
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 0.1
+  ENTRY_POINT                    = ShengPickerPreviewDxeEntry
+
+[Sources]
+  ShengPickerPreviewDxe.c
+  UiPicker.c
+  Internal.h
+  BootHandoff.h
+  PickerLogic.h
+  PickerAssets.h
+  PreviewState.h
+  PreviewMessages.h
+  generated/PickerAssets.h
+
+[Packages]
+  MdePkg/MdePkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  BaseLib
+  BaseMemoryLib
+  PrintLib
+
+[Protocols]
+  gEfiGraphicsOutputProtocolGuid  ## CONSUMES
+  gEfiSimpleTextInProtocolGuid    ## CONSUMES
+
+[Depex]
+  TRUE

@@ -1,0 +1,46 @@
+# Imported files are byte-for-byte canonical Git blobs, not Windows checkout conversions.
+repository = "https://github.com/yzddmr6/onepluspad-2pro-macos"
+commit = "8ba1bacd308cd8c9f370867ffa0f331450a854c4"
+
+[font]
+name = "Noto Sans CJK SC Regular"
+copyright = "Copyright 2014-2021 Adobe and Google Inc."
+license = "OFL-1.1"
+sha256 = "b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a"
+note = "Font hash is recorded by the donor asset generator; no font file or generator is imported."
+
+[[file]]
+path = "UiPicker.c"
+origin = "firmware/boot-manager/UiPicker.c"
+sha256 = "952c5ec16301edc975adec4ad9a74e450e2cb1986dfc74b5a01a0bd81f0cbc16"
+license = "BSD-2-Clause-Patent"
+
+[[file]]
+path = "PickerLogic.h"
+origin = "firmware/boot-manager/PickerLogic.h"
+sha256 = "c001e9ff79348d35711ab5257465a4fda9b609f57639d99c730f5734b044c156"
+license = "BSD-2-Clause-Patent"
+
+[[file]]
+path = "generated/PickerAssets.h"
+origin = "firmware/boot-manager/generated/PickerAssets.h"
+sha256 = "49279dd62b778a3dcff5bec5482bba7aec0908e239d45aad9c033eeb9d190609"
+license = "BSD-2-Clause-Patent AND OFL-1.1"
+
+[[file]]
+path = "LICENSE"
+origin = "LICENSE"
+sha256 = "ebe1a7f4dea1f2300521cf6c8f9cbad3d4d76d0659c8ca0fee2645b02139499a"
+license = "BSD-2-Clause-Patent"
+
+[[file]]
+path = "LICENSES/OFL-1.1.txt"
+origin = "LICENSES/OFL-1.1.txt"
+sha256 = "31ef4adc05367a7bfd190c2be2b5dcba0f25a60af66a435befca6a823c9adb18"
+license = "OFL-1.1"
+
+[[file]]
+path = "LICENSES/BSD-2-Clause-Patent.txt"
+origin = "LICENSES/BSD-2-Clause-Patent.txt"
+sha256 = "d819b4a682d211b1ea28064c827efc4c4bf48b901719870fab90adef767ae8c0"
+license = "BSD-2-Clause-Patent"
