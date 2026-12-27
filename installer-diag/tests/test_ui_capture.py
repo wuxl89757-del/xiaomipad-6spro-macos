@@ -2,8 +2,10 @@
 import importlib.util
 from pathlib import Path
 import struct
+import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 import zlib
 
 
@@ -14,6 +16,26 @@ spec.loader.exec_module(capture)
 
 
 class CaptureTests(unittest.TestCase):
+    def test_failed_native_fixture_keeps_nonzero_and_bounded_child_evidence(self):
+        # Public synthetic fixtures only: reproduce the lost exit-3 lookup detail.
+        stdout = 'discard-old-stdout\n' + 'x' * 5000 + '\n{"op":"ui_proxy","value":"http:"}\n'
+        stderr = 'discard-old-stderr\n' + 'y' * 5000 + '\nno label "key:abc"\n'
+        failure = subprocess.CalledProcessError(3, ['synthetic-native-ui'], output=stdout, stderr=stderr)
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch.object(capture.subprocess, 'run', side_effect=failure):
+            with self.assertRaises(RuntimeError) as raised:
+                capture.check(Path('synthetic-native-ui'), Path('synthetic-font'), Path(temporary))
+        message = str(raised.exception)
+        self.assertIn('native LVGL fixture child exited 3', message)
+        self.assertIn('stdout tail (4096 chars)', message)
+        self.assertIn('stderr tail (4096 chars)', message)
+        self.assertIn('{"op":"ui_proxy","value":"http:"}', message)
+        self.assertIn('no label "key:abc"', message)
+        self.assertNotIn('discard-old-stdout', message)
+        self.assertNotIn('discard-old-stderr', message)
+        self.assertLess(len(message), 8400)
+        self.assertIs(raised.exception.__cause__, failure)
+
     def test_shipping_geometry_ppm_to_png_is_lossless_and_crc_valid(self):
         width, height = 3048, 2032
         row = (bytes(range(256)) * 36)[:width * 3]

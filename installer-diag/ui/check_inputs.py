@@ -75,9 +75,17 @@ def check(binary, font, directory):
     messages.append({'ok': False, 'error': 'FixtureError'})
     messages.append({'shot': str(directory / 'ui-test-empty.ppm')})
     def execute(lines):
-        completed = subprocess.run([str(binary), '--headless', '--lang', 'zh', '--font', str(font)],
-                                   input=''.join(json.dumps(line, ensure_ascii=False) + '\n' for line in lines),
-                                   capture_output=True, text=True, timeout=45, check=True)
+        try:
+            completed = subprocess.run([str(binary), '--headless', '--lang', 'zh', '--font', str(font)],
+                                       input=''.join(json.dumps(line, ensure_ascii=False) + '\n' for line in lines),
+                                       capture_output=True, text=True, timeout=45, check=True)
+        except subprocess.CalledProcessError as exc:
+            # This host-only runner sends public synthetic fixtures. Keep failure
+            # evidence visible without dumping unbounded child output into CI.
+            raise RuntimeError(
+                'native LVGL fixture child exited %s\nstdout tail (4096 chars):\n%s\n'
+                'stderr tail (4096 chars):\n%s' %
+                (exc.returncode, (exc.stdout or '')[-4096:], (exc.stderr or '')[-4096:])) from exc
         return [json.loads(line) for line in completed.stdout.splitlines()]
     actions = execute(messages)
     inputs = [item['test_inputs'] for item in actions if 'test_inputs' in item]
