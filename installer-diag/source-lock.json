@@ -1,0 +1,427 @@
+{
+  "schema": 1,
+  "kernel": {
+    "repo": "https://github.com/ianchb/sm8550-mainline",
+    "commit": "87ac0f2347eb433933841e6854950dd90e96e6b2",
+    "tag": "7.3.4",
+    "release": "7.3.4-sm8550-00104-g87ac0f2347eb",
+    "boot_sha256": "13d45dc0c31aab989df8a7c551c1801241e244539f0ae65378811496e7e32d12",
+    "deb_sha256": "9b396931f9a00486ebcf34b5f3e4d52e64bcf1c95a60e987fd92ecbb52cd3040",
+    "config_sha256": "cdb60fdfa86c8a16f0d146c961c8acf81be0a5d371e4c46c75526af055b92482",
+    "dtb_sha256": "d0e4d4b375abecdba77cbeddd549dc48196d86c7644b910c468b3d4796a3ce83",
+    "kernel_payload_sha256": "4199b520ba9b578632aa18323a5ff709f1be77358a723b93a89b0b9e5837c6fe",
+    "source_archive_sha256": "a445dac4b623931bc35474b507afdadc7d6d4493253e9a8741dc22154665a615"
+  },
+  "firmware": {
+    "repo": "https://github.com/ianchb/sheng-firmware",
+    "commit": "053da477a5c338ac28d7c1c869e8c3ff7ca24d11",
+    "license_status": "unspecified upstream; firmware remains third party, outside the project code license",
+    "files": {
+      "ath12k/WCN7850/hw2.0/amss.bin": {
+        "sha256": "6735001fa644bdccd2d4aae4deffaf78e99546318bc8ea404212f08c8f5cb831",
+        "size": 6271040
+      },
+      "ath12k/WCN7850/hw2.0/m3.bin": {
+        "sha256": "741a5e19dd3ff53af8106635ae8f9af86b29fd2bdef8455ad0b5715711914624",
+        "size": 299660
+      },
+      "ath12k/WCN7850/hw2.0/board-2.bin": {
+        "sha256": "4ac5529f811c81b575fbdb99f3ab72eb4c1561b6e309deaf7b177991666e4263",
+        "size": 113284
+      },
+      "ath12k/WCN7850/hw2.0/Notice.txt": {
+        "sha256": "515bf4c9d620a87458e4447fe01a0e9bc384d1c3e0037cc4c3d2037b1ff25525",
+        "size": 142991
+      },
+      "novatek/novatek_nt36532_n81a_fw_csot.bin": {
+        "sha256": "750508bb4d75472d35ce5852ec8470d66afa6bf4a4274c136b3759034260ef59",
+        "size": 245760
+      },
+      "qcom/sm8550/sheng/adsp.mbn": {
+        "sha256": "b33fa9e0470d0e6b7fbeaaf2069f9d1166427a4e11c70f2cfa02aed157ce2e7b",
+        "size": 38275512
+      },
+      "qcom/sm8550/sheng/adsp_dtb.mbn": {
+        "sha256": "33736f749618dea83e672d418bdc47287cd5b221ee8c5308f1a67047237e0c9f",
+        "size": 16184
+      },
+      "qcom/sm8550/sheng/adspr.jsn": {
+        "sha256": "66ce8531efb7979d234e0f0eabbe18d038ac97da771a8a194f613df8f0724e81",
+        "size": 513
+      },
+      "qcom/sm8550/sheng/adsps.jsn": {
+        "sha256": "12ac2f3ae8ced12aa4b06b3ab3a01bc4d8efe1c92ebea503c002f209a6ec176f",
+        "size": 515
+      },
+      "qcom/sm8550/sheng/adspua.jsn": {
+        "sha256": "982a99853495e34726b8e44697fdfad303334de0a67cbf6cde306c8f1731000b",
+        "size": 703
+      },
+      "qcom/sm8550/sheng/battmgr.jsn": {
+        "sha256": "be8c6fba330908e4683fb6282761cb08485a302d6a66e09721e102e342f27236",
+        "size": 516
+      },
+      "qcom/sm8550/sheng/cdsp.mbn": {
+        "sha256": "58e2f343149dd55690b35e999b5326660bb89abc9fab2ed52c584af3eca89448",
+        "size": 7078312
+      },
+      "qcom/sm8550/sheng/cdsp_dtb.mbn": {
+        "sha256": "0580f855bf1eaeb3cdd2dab8fa62be8414494b3634b9f19eb8024ac207b168b8",
+        "size": 7992
+      },
+      "qcom/sm8550/sheng/cdspr.jsn": {
+        "sha256": "6d01cd7dce745204d5de20efe57e2511149ca2a5b48ee562fbedefda573ca465",
+        "size": 513
+      },
+      "qcom/sm8550/sheng/a740_zap.mbn": {
+        "sha256": "4fd56fefa82c82a677b6ce09f24368cba47ed1b110d38860196787fb85cc17b4",
+        "size": 12088
+      },
+      "qcom/a740_sqe.fw": {
+        "sha256": "6d38046654333a6a5a4ee77ab67abc24e3c0c5c68237513afe98e94da8fc9fcc",
+        "size": 75380
+      },
+      "qcom/gmu_gen70200.bin": {
+        "sha256": "1a2a419c39046d3141fc5fed5aa7f971de2db40cc7a1d89693c3e26fad64dd98",
+        "size": 66844
+      },
+      "qcom/sm8550/sheng/ipa_fws.mbn": {
+        "sha256": "b70250ed729ed4b7bdf2143477507c6d564004ccdd2d977631d93e7dd3208eaf",
+        "size": 36760
+      }
+    }
+  },
+  "donor": {
+    "repo": "https://github.com/yzddmr6/onepluspad-2pro-macos",
+    "commit": "8ba1bacd308cd8c9f370867ffa0f331450a854c4",
+    "license": "BSD-2-Clause-Patent"
+  },
+  "reference": {
+    "repo": "https://github.com/ianchb/debian-sheng",
+    "commit": "a93aaa1eff77a2bf0552b8dafaa35c1e0880317f"
+  },
+  "packages": [
+    {
+      "name": "ca-certificates",
+      "version": "20240203",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/c/ca-certificates/ca-certificates_20240203_all.deb",
+      "filename": "ca-certificates_20240203_all.deb",
+      "sha256": "641de77d8f142cfd62a1a6f964ba67b20754d3337c480efb529d086075a06c9a"
+    },
+    {
+      "name": "libbz2-1.0",
+      "version": "1.0.8-5.1",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/b/bzip2/libbz2-1.0_1.0.8-5.1_arm64.deb",
+      "filename": "libbz2-1.0_1.0.8-5.1_arm64.deb",
+      "sha256": "89eefec795475ab9fd9bd13d74412a4ec49b06bffb3a3fbd3af78aed60941aa9"
+    },
+    {
+      "name": "libc6",
+      "version": "2.39-0ubuntu8",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/g/glibc/libc6_2.39-0ubuntu8_arm64.deb",
+      "filename": "libc6_2.39-0ubuntu8_arm64.deb",
+      "sha256": "04d7cb73e608b41713b63ef915577f7f5d75e95b1b33174e82e05687fdb6cfaf"
+    },
+    {
+      "name": "libcap2",
+      "version": "1:2.66-5ubuntu2",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/libc/libcap2/libcap2_2.66-5ubuntu2_arm64.deb",
+      "filename": "libcap2_2.66-5ubuntu2_arm64.deb",
+      "sha256": "88c75467ee09a14981661782bf62f4a0029458922245d7f22225c2ca4441eeee"
+    },
+    {
+      "name": "libcrypt1",
+      "version": "1:4.4.36-4build1",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/libx/libxcrypt/libcrypt1_4.4.36-4build1_arm64.deb",
+      "filename": "libcrypt1_4.4.36-4build1_arm64.deb",
+      "sha256": "5cd73ba112507dabd8e43b528ca9f530719a370e014b8e3e797770e6e940cccf"
+    },
+    {
+      "name": "libdb5.3t64",
+      "version": "5.3.28+dfsg2-7",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/d/db5.3/libdb5.3t64_5.3.28+dfsg2-7_arm64.deb",
+      "filename": "libdb5.3t64_5.3.28+dfsg2-7_arm64.deb",
+      "sha256": "b04d246b871e2e745538fa71ce2d1a127dfd65e7b1438bc6b8e2bb86538f519e"
+    },
+    {
+      "name": "libdbus-1-3",
+      "version": "1.14.10-4ubuntu4",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/d/dbus/libdbus-1-3_1.14.10-4ubuntu4_arm64.deb",
+      "filename": "libdbus-1-3_1.14.10-4ubuntu4_arm64.deb",
+      "sha256": "c269be28a2ed45d08f85ca2e7eb8a333f7ef5b01a052f4ad561e6834fe4c8964"
+    },
+    {
+      "name": "libexpat1",
+      "version": "2.6.1-2build1",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/e/expat/libexpat1_2.6.1-2build1_arm64.deb",
+      "filename": "libexpat1_2.6.1-2build1_arm64.deb",
+      "sha256": "f6cea0cbe617519480ab3501166eab7092a9a75332cb186c30eee8107da381b9"
+    },
+    {
+      "name": "libffi8",
+      "version": "3.4.6-1build1",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/libf/libffi/libffi8_3.4.6-1build1_arm64.deb",
+      "filename": "libffi8_3.4.6-1build1_arm64.deb",
+      "sha256": "a4d4607144bc599328a913d7312761fd8f4a650d67c7d5058f1f3667d771d37c"
+    },
+    {
+      "name": "libgcc-s1",
+      "version": "14-20240412-0ubuntu1",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/g/gcc-14/libgcc-s1_14-20240412-0ubuntu1_arm64.deb",
+      "filename": "libgcc-s1_14-20240412-0ubuntu1_arm64.deb",
+      "sha256": "bb1c262f2ac9aeb357d3344a06f22f1057306694f6200896775a03ecced08b13"
+    },
+    {
+      "name": "libgcrypt20",
+      "version": "1.10.3-2build1",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/libg/libgcrypt20/libgcrypt20_1.10.3-2build1_arm64.deb",
+      "filename": "libgcrypt20_1.10.3-2build1_arm64.deb",
+      "sha256": "ef72eafe2393bdc23d37750a2c8ee025b0d61f8158397bd8bca21b5319b5e2c6"
+    },
+    {
+      "name": "libgpg-error0",
+      "version": "1.47-3build2",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/libg/libgpg-error/libgpg-error0_1.47-3build2_arm64.deb",
+      "filename": "libgpg-error0_1.47-3build2_arm64.deb",
+      "sha256": "0dd8e2b5abba5ebbdc33cbb403367cebc29db9ea0a68970689f433fcc2255c0a"
+    },
+    {
+      "name": "liblz4-1",
+      "version": "1.9.4-1build1",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/l/lz4/liblz4-1_1.9.4-1build1_arm64.deb",
+      "filename": "liblz4-1_1.9.4-1build1_arm64.deb",
+      "sha256": "ca49b1a29c5fc04533248d9bbe1b7fca75e38f6b9e808683a62b569541ef9d98"
+    },
+    {
+      "name": "liblzma5",
+      "version": "5.6.1+really5.4.5-1",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/x/xz-utils/liblzma5_5.6.1+really5.4.5-1_arm64.deb",
+      "filename": "liblzma5_5.6.1+really5.4.5-1_arm64.deb",
+      "sha256": "649856baf5e43a011c46b0fd3a2a1bad574f4663e0b90c39a3ac609f297d60b7"
+    },
+    {
+      "name": "libncursesw6",
+      "version": "6.4+20240113-1ubuntu2",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/n/ncurses/libncursesw6_6.4+20240113-1ubuntu2_arm64.deb",
+      "filename": "libncursesw6_6.4+20240113-1ubuntu2_arm64.deb",
+      "sha256": "b301f776112fadae74852adb953e9b3f8ce5f896a4b927a916b402e51d8b08a9"
+    },
+    {
+      "name": "libnl-3-200",
+      "version": "3.7.0-0.3build1",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/libn/libnl3/libnl-3-200_3.7.0-0.3build1_arm64.deb",
+      "filename": "libnl-3-200_3.7.0-0.3build1_arm64.deb",
+      "sha256": "dac93582da210a157bc4d9e34c1a55214823ed94adceb43d641912b56e8e5094"
+    },
+    {
+      "name": "libnl-genl-3-200",
+      "version": "3.7.0-0.3build1",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/libn/libnl3/libnl-genl-3-200_3.7.0-0.3build1_arm64.deb",
+      "filename": "libnl-genl-3-200_3.7.0-0.3build1_arm64.deb",
+      "sha256": "d552b44c0fd50bd1d9f3e71c1a2bae321fc7ce0d0bd924813c59e0a8853c9e1d"
+    },
+    {
+      "name": "libnl-route-3-200",
+      "version": "3.7.0-0.3build1",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/libn/libnl3/libnl-route-3-200_3.7.0-0.3build1_arm64.deb",
+      "filename": "libnl-route-3-200_3.7.0-0.3build1_arm64.deb",
+      "sha256": "978dc9ba1f36b2813138563776c7640bd6bd86fbe0a3a7da47cb8c93bfcd3807"
+    },
+    {
+      "name": "libpcre2-8-0",
+      "version": "10.42-4ubuntu2",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/p/pcre2/libpcre2-8-0_10.42-4ubuntu2_arm64.deb",
+      "filename": "libpcre2-8-0_10.42-4ubuntu2_arm64.deb",
+      "sha256": "9ebb6ce8788d75beeb127ee13ebd28746511cf6f2d0499cab5f8f031858152ee"
+    },
+    {
+      "name": "libpcsclite1",
+      "version": "2.0.3-1build1",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/p/pcsc-lite/libpcsclite1_2.0.3-1build1_arm64.deb",
+      "filename": "libpcsclite1_2.0.3-1build1_arm64.deb",
+      "sha256": "5b107b3dc85fa6f3b051c63b4cbbd064d13543e9881dd777653f0e48c3d85d51"
+    },
+    {
+      "name": "libpython3.12-minimal",
+      "version": "3.12.3-1",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/p/python3.12/libpython3.12-minimal_3.12.3-1_arm64.deb",
+      "filename": "libpython3.12-minimal_3.12.3-1_arm64.deb",
+      "sha256": "905e0dfd142df77fe170c6a4b19512cc627d95ee1df98a7d919936a3aad265f6"
+    },
+    {
+      "name": "libpython3.12-stdlib",
+      "version": "3.12.3-1",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/p/python3.12/libpython3.12-stdlib_3.12.3-1_arm64.deb",
+      "filename": "libpython3.12-stdlib_3.12.3-1_arm64.deb",
+      "sha256": "f5669a5361bcb028bbbcf88d5811f83298278ae8247eff249164a5e0333c9a7e"
+    },
+    {
+      "name": "libreadline8t64",
+      "version": "8.2-4build1",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/r/readline/libreadline8t64_8.2-4build1_arm64.deb",
+      "filename": "libreadline8t64_8.2-4build1_arm64.deb",
+      "sha256": "7f46b2f3ca588cd2f05d2cfb6844017309760b4201105cdfda4b339f9e6c69da"
+    },
+    {
+      "name": "libselinux1",
+      "version": "3.5-2ubuntu2",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/libs/libselinux/libselinux1_3.5-2ubuntu2_arm64.deb",
+      "filename": "libselinux1_3.5-2ubuntu2_arm64.deb",
+      "sha256": "07a4937bc8eb5a30373a6dcbd54f72761981d4dc342cd62b2e5fb5efe7f0b9b7"
+    },
+    {
+      "name": "libsqlite3-0",
+      "version": "3.45.1-1ubuntu2",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/s/sqlite3/libsqlite3-0_3.45.1-1ubuntu2_arm64.deb",
+      "filename": "libsqlite3-0_3.45.1-1ubuntu2_arm64.deb",
+      "sha256": "b71c08ea650c212b2c8fa5bbcef9957e5e85c8f5c484a85cfb8961a8271bf376"
+    },
+    {
+      "name": "libssl3t64",
+      "version": "3.0.13-0ubuntu3",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/o/openssl/libssl3t64_3.0.13-0ubuntu3_arm64.deb",
+      "filename": "libssl3t64_3.0.13-0ubuntu3_arm64.deb",
+      "sha256": "d2207f12435060893997880a34d7ed91d14e163862d5d1394d51918d0723d7e0"
+    },
+    {
+      "name": "libsystemd0",
+      "version": "255.4-1ubuntu8",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/s/systemd/libsystemd0_255.4-1ubuntu8_arm64.deb",
+      "filename": "libsystemd0_255.4-1ubuntu8_arm64.deb",
+      "sha256": "f608afcee73fd60999388deaa2a88e399601f5e55f6ff301f737602e0e76977e"
+    },
+    {
+      "name": "libtinfo6",
+      "version": "6.4+20240113-1ubuntu2",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/n/ncurses/libtinfo6_6.4+20240113-1ubuntu2_arm64.deb",
+      "filename": "libtinfo6_6.4+20240113-1ubuntu2_arm64.deb",
+      "sha256": "e8d06277be81d0f6e7d49ce796a477a9fc88e755bf3048e0afe44fc14a310b72"
+    },
+    {
+      "name": "libudev1",
+      "version": "255.4-1ubuntu8",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/s/systemd/libudev1_255.4-1ubuntu8_arm64.deb",
+      "filename": "libudev1_255.4-1ubuntu8_arm64.deb",
+      "sha256": "62567062c6f08702d6876bd5ad8993ff618478df9bd8613270032e9477b82e93"
+    },
+    {
+      "name": "libzstd1",
+      "version": "1.5.5+dfsg2-2build1",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/libz/libzstd/libzstd1_1.5.5+dfsg2-2build1_arm64.deb",
+      "filename": "libzstd1_1.5.5+dfsg2-2build1_arm64.deb",
+      "sha256": "98568129024af1a71702d5a13f2e01c53afd5e2c3f71b2ee97fdd9a19cd97eda"
+    },
+    {
+      "name": "python3.12-minimal",
+      "version": "3.12.3-1",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/p/python3.12/python3.12-minimal_3.12.3-1_arm64.deb",
+      "filename": "python3.12-minimal_3.12.3-1_arm64.deb",
+      "sha256": "c5ce70a0cc04dbe9e7e6a1bdf21c0989f7d7c69ef2fd53ff98a6d3ac00d02d5f"
+    },
+    {
+      "name": "wpasupplicant",
+      "version": "2:2.10-21build4",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/w/wpa/wpasupplicant_2.10-21build4_arm64.deb",
+      "filename": "wpasupplicant_2.10-21build4_arm64.deb",
+      "sha256": "aa64de1a5773a6417d48874398f77fb4999c521ed6bd25ccc80537fd4addbb1d"
+    },
+    {
+      "name": "zlib1g",
+      "version": "1:1.3.dfsg-3.1ubuntu2",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/z/zlib/zlib1g_1.3.dfsg-3.1ubuntu2_arm64.deb",
+      "filename": "zlib1g_1.3.dfsg-3.1ubuntu2_arm64.deb",
+      "sha256": "66aaebb68401a88b4f70a5f48e1a516b611fdcaae15208d8aee677c556d2cf01"
+    },
+    {
+      "name": "libuuid1",
+      "version": "2.39.3-9ubuntu6",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/u/util-linux/libuuid1_2.39.3-9ubuntu6_arm64.deb",
+      "filename": "libuuid1_2.39.3-9ubuntu6_arm64.deb",
+      "sha256": "f168c956126f5051136a5ce6fc43e0eab4fc762ae9488ce5d3692ce54b6f1235"
+    }
+  ],
+  "ui_inputs": [
+    {
+      "version": "9.6.1",
+      "commit": "a57f5f6880774798fed780267f0c7f7ed28e4973",
+      "url": "https://github.com/lvgl/lvgl/releases/download/v9.6.1/lvgl-v9.6.1-lite.zip",
+      "filename": "lvgl-v9.6.1-lite.zip",
+      "sha256": "c71a380f5cd5f693193de28a97f88d0bd9355253c222f4f51c55e405a60db2ac"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/DaveGamble/cJSON/c859b25da02955fef659d658b8f324b5cde87be3/cJSON.c",
+      "filename": "cJSON.c",
+      "sha256": "298581a04a36c0165da4b0aade235c23088cb2faa58651d720ea2f3706ed0b0d"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/DaveGamble/cJSON/c859b25da02955fef659d658b8f324b5cde87be3/cJSON.h",
+      "filename": "cJSON.h",
+      "sha256": "25b0145150d500498e4d209cec69c18c42cf818bffcc54690be3b895a2a16dee"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/DaveGamble/cJSON/c859b25da02955fef659d658b8f324b5cde87be3/LICENSE",
+      "filename": "cJSON-LICENSE",
+      "sha256": "a36dda207c36db5818729c54e7ad4e8b0c6fba847491ba64f372c1a2037b6d5c"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/523d033d6cb47f4a80c58a35753646f5c3608a78/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf",
+      "filename": "NotoSansCJKsc-Regular.otf",
+      "sha256": "2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/523d033d6cb47f4a80c58a35753646f5c3608a78/LICENSE",
+      "filename": "NotoSansCJK-LICENSE",
+      "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2"
+    }
+  ],
+  "module_roots": [
+    "spi-geni-qcom",
+    "nt36532e_ts",
+    "ath12k",
+    "ath12k_wifi7",
+    "pwrseq-qcom-wcn",
+    "pci-pwrctrl-pwrseq",
+    "qcom_q6v5_pas",
+    "qrtr",
+    "qrtr-mhi",
+    "qcom_pd_mapper",
+    "qrtr-smd"
+  ],
+  "max_image_bytes": 201326592,
+  "busybox": {
+    "version": "1.36.1",
+    "url": "https://busybox.net/downloads/busybox-1.36.1.tar.bz2",
+    "sha256": "b8cc24c9574d809e7279c3be349795c5d5ceb6fdf19ca709f80cde50e47de314"
+  },
+  "reference_module_closure": [
+    "kernel/drivers/bus/mhi/host/mhi.ko.zst",
+    "kernel/drivers/input/touchscreen/nt36532e/nt36532e_ts.ko.zst",
+    "kernel/drivers/net/wireless/ath/ath12k/ath12k.ko.zst",
+    "kernel/drivers/net/wireless/ath/ath12k/wifi7/ath12k_wifi7.ko.zst",
+    "kernel/drivers/pci/pwrctrl/pci-pwrctrl-pwrseq.ko.zst",
+    "kernel/drivers/power/sequencing/pwrseq-qcom-wcn.ko.zst",
+    "kernel/drivers/remoteproc/qcom_common.ko.zst",
+    "kernel/drivers/remoteproc/qcom_pil_info.ko.zst",
+    "kernel/drivers/remoteproc/qcom_q6v5.ko.zst",
+    "kernel/drivers/remoteproc/qcom_q6v5_pas.ko.zst",
+    "kernel/drivers/remoteproc/qcom_sysmon.ko.zst",
+    "kernel/drivers/rpmsg/qcom_glink_smem.ko.zst",
+    "kernel/drivers/soc/qcom/qcom_pd_mapper.ko.zst",
+    "kernel/drivers/spi/spi-geni-qcom.ko.zst",
+    "kernel/net/mac80211/mac80211.ko.zst",
+    "kernel/net/qrtr/qrtr-mhi.ko.zst",
+    "kernel/net/qrtr/qrtr-smd.ko.zst",
+    "kernel/net/qrtr/qrtr.ko.zst",
+    "kernel/net/rfkill/rfkill.ko.zst",
+    "kernel/net/wireless/cfg80211.ko.zst"
+  ],
+  "regdb": {
+    "repo": "https://git.kernel.org/pub/scm/linux/kernel/git/wens/wireless-regdb.git",
+    "commit": "da89bb8dac619847fb8dad91e1d4a5306a07b066",
+    "files": {
+      "regulatory.db": "7e236caecd939c8ec98be4870bf30422f28ffef2565a38aaaa2d9ddabd0c2641",
+      "regulatory.db.p7s": "50332f0db09b8bcc719235ec4985c27377f2cc2f42abb7b5dcf951866c5a888a",
+      "LICENSE": "678b0df753c86198fc496d1f1033429bbd57f101472132ee7eaaf9f5e0a7fae1"
+    }
+  }
+}

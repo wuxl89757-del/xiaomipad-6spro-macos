@@ -1,0 +1,59 @@
+name: Build sheng RAM touch and Wi-Fi diagnostic
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'installer-diag/**'
+      - '.github/workflows/build-installer-diag.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sheng-installer-diag-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  diagnostic:
+    # Standard GitHub-hosted ARM64 runner, documented for public repositories.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    steps:
+      - name: Check out diagnostic source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Install native build tools
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential clang-18 llvm-18 lld-18 flex bison bc libssl-dev libelf-dev device-tree-compiler python3 kmod zstd unzip ca-certificates
+          mkdir -p dist/installer-diag
+          dpkg-query -W > dist/installer-diag/build-host-packages.log
+      - name: Run host safety, protocol and packing tests
+        shell: bash
+        run: python3 -m unittest discover -s installer-diag/tests -v
+      - name: Build matching kernel, embedded RAM environment and candidate image
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 installer-diag/build.py --work work/installer-diag-build --out dist/installer-diag --cache work/installer-diag-inputs 2>&1 | tee dist/installer-diag/build.log
+          python3 -c 'import hashlib,pathlib; p=pathlib.Path("dist/installer-diag"); (p/"SHA256SUMS").write_text("".join(hashlib.sha256(f.read_bytes()).hexdigest()+"  "+f.name+"\n" for f in sorted(p.iterdir()) if f.is_file() and f.name != "SHA256SUMS" and f.name != "initramfs.cpio.gz"))'
+      - name: Upload candidate, manifest, hashes and build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sheng-ram-diag-16gb-candidate
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            dist/installer-diag/sheng-ram-diag-16gb-candidate.img
+            dist/installer-diag/manifest.json
+            dist/installer-diag/source-lock.json
+            dist/installer-diag/SHA256SUMS
+            dist/installer-diag/kernel.config
+            dist/installer-diag/modules.json
+            dist/installer-diag/sheng.dts
+            dist/installer-diag/*.log
