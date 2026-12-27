@@ -9,6 +9,14 @@ import struct
 import zlib
 
 
+def verify_keyboard_geometry(actions):
+    geometries = [item['test_geometry'] for item in actions if 'test_geometry' in item]
+    expected = {'viewport': [3048, 2032], 'keyboard': [180, 1552, 2867, 1961]}
+    if geometries != [expected]:
+        raise ValueError('native headless keyboard geometry mismatch: ' + repr(geometries)[-512:])
+    return geometries[0]
+
+
 def ppm_to_png(source, destination):
     """Lossless conversion of our fixed P6 framebuffer dump, using host stdlib only."""
     with source.open('rb') as stream:
@@ -87,6 +95,9 @@ def check(binary, font, directory):
                 'stderr tail (4096 chars):\n%s' %
                 (exc.returncode, (exc.stdout or '')[-4096:], (exc.stderr or '')[-4096:])) from exc
         return [json.loads(line) for line in completed.stdout.splitlines()]
+    geometry_actions = execute([{'fixture': True}, {'inspect_geometry': True}])
+    geometry = verify_keyboard_geometry(geometry_actions)
+    print('Native headless keyboard geometry: ' + json.dumps(geometry), flush=True)
     actions = execute(messages)
     inputs = [item['test_inputs'] for item in actions if 'test_inputs' in item]
     expected_proxy = 'http://proxy.example:8080'
@@ -115,7 +126,7 @@ def check(binary, font, directory):
                      {'file': 'ui-test-proxy.png', 'focus': 'proxy', 'endpoint': expected_proxy},
                      {'file': 'ui-test-empty.png', 'focus': 'proxy', 'proxy_blank': True, 'error': 'synthetic generic error'}]
     }, indent=2) + '\n', encoding='utf-8')
-    return actions + restarted
+    return geometry_actions + actions + restarted
 
 
 if __name__ == '__main__':

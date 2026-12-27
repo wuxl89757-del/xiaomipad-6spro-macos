@@ -121,6 +121,8 @@ static int test_line(cJSON *j)
         ui_test_inputs();
     } else if (cJSON_IsTrue(cJSON_GetObjectItem(j, "fixture"))) {
         ui_test_fixture();
+    } else if (cJSON_IsTrue(cJSON_GetObjectItem(j, "inspect_geometry"))) {
+        ui_test_geometry();
     } else {
         return 0;
     }

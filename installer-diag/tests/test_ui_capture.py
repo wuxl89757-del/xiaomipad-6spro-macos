@@ -16,6 +16,17 @@ spec.loader.exec_module(capture)
 
 
 class CaptureTests(unittest.TestCase):
+    def test_native_geometry_gate_requires_visible_intended_keyboard_bounds(self):
+        good = {'test_geometry': {'viewport': [3048, 2032], 'keyboard': [180, 1552, 2867, 1961]}}
+        self.assertEqual(capture.verify_keyboard_geometry([good]), good['test_geometry'])
+        for bad in (
+            [], [good, good], [{'test_geometry': {'viewport': [2032, 3048], 'keyboard': [180, 1552, 2867, 1961]}}],
+            [{'test_geometry': {'viewport': [3048, 2032], 'keyboard': [360, 3174, 3047, 3583]}}],
+            [{'test_geometry': {'viewport': [3048, 2032], 'keyboard': [0, 0, 20, 20]}}],
+        ):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                capture.verify_keyboard_geometry(bad)
+
     def test_failed_native_fixture_keeps_nonzero_and_bounded_child_evidence(self):
         # Public synthetic fixtures only: reproduce the lost exit-3 lookup detail.
         stdout = 'discard-old-stdout\n' + 'x' * 5000 + '\n{"op":"ui_proxy","value":"http:"}\n'

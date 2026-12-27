@@ -287,6 +287,21 @@ void ui_test_fixture(void)
     lv_label_set_text(session_label, "CI 合成测试 / Synthetic UI fixture · no hardware measurement or runtime credentials");
 }
 
+void ui_test_geometry(void)
+{
+    /* Headless report of resolved layout, separate from strict input values. */
+    lv_obj_update_layout(root);
+    lv_area_t a;
+    lv_obj_get_coords(keyboard, &a);
+    lv_display_t *display = lv_obj_get_display(root);
+    int viewport[] = {lv_display_get_horizontal_resolution(display), lv_display_get_vertical_resolution(display)};
+    int bounds[] = {a.x1, a.y1, a.x2, a.y2};
+    cJSON *j = cJSON_CreateObject(), *geometry = cJSON_AddObjectToObject(j, "test_geometry");
+    cJSON_AddItemToObject(geometry, "viewport", cJSON_CreateIntArray(viewport, 2));
+    cJSON_AddItemToObject(geometry, "keyboard", cJSON_CreateIntArray(bounds, 4));
+    ui_send(j);
+}
+
 int ui_init(lv_display_t *disp, const char *font_path, int english)
 {
     (void)english;
@@ -355,7 +370,9 @@ int ui_init(lv_display_t *disp, const char *font_path, int english)
     keyboard = lv_keyboard_create(root);
     lv_obj_remove_flag(keyboard, LV_OBJ_FLAG_CLICK_FOCUSABLE);
     lv_obj_set_size(keyboard, width - 360, 410);
-    lv_obj_set_pos(keyboard, 180, height - 480);
+    /* The keyboard constructor defaults to BOTTOM_MID; these are absolute
+     * screen offsets, so reset alignment rather than adding a bottom offset. */
+    lv_obj_align(keyboard, LV_ALIGN_TOP_LEFT, 180, height - 480);
     lv_keyboard_set_textarea(keyboard, password);
     focused_field = password;
     lv_obj_add_state(password, LV_STATE_FOCUSED);
