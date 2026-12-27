@@ -13,6 +13,16 @@
 
 [Sources]
   ShengPickerPreviewDxe.c
+  ShengTouch.c
+  ShengTouch.h
+  ShengTouchGpio.h
+  ShengTouchLogic.h
+  touch/upstream/NvtProtocol.c
+  touch/upstream/NvtProtocol.h
+  touch/upstream/NvtTouchCore.c
+  touch/upstream/NvtTouchCore.h
+  touch/target/TouchBoard.h
+  generated/ShengTouchFirmware.h
   UiPicker.c
   Internal.h
   BootHandoff.h
@@ -30,6 +40,9 @@
   UefiBootServicesTableLib
   BaseLib
   BaseMemoryLib
+  MemoryAllocationLib
+  TimerLib
+  IoLib
   PrintLib
 
 [Protocols]

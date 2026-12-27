@@ -22,4 +22,9 @@ SPMI 采样头文件和采样/过滤/按键映射代码不改；仅移除控制�
 界面原文和素材的完整来源及字体 OFL 许可由 `preview/ORIGIN.toml`、`preview/LICENSE` 和 `preview/LICENSES/` 保留。
 构建清单也附带本地许可证通知，以随镜像保存来源信息。
 
+触控扩展从固定 `ShengNovatekTouch` 提交 `3a7a0be1334fbebaea5081400e2d5481de4a26b4` 导入纯协议和核心源码；原始 Apache-2.0 `LICENSE` 与 `NOTICE` 保留在 `preview/touch/upstream/`，精确来源及文件哈希见 `preview/touch/ORIGIN.toml`，并写入镜像清单。
+控制器固件输入单独来自固定设备源码中的 `firmware/novatek/novatek_nt36532_n81a_fw_csot.bin`，245760 字节 / SHA256 `750508bb4d75472d35ce5852ec8470d66afa6bf4a4274c136b3759034260ef59`。该二进制不作为本仓库源文件提交；构建在 `.build/` 生成确定性头文件，暂存前重新生成并逐字节比对。
+触控仅链接进现有最后一个 DXE：模块白名单仍为 SEC 加 11 个 DXE，原始绘图代码及其哈希不改，没有新增文件系统、变量、外部镜像或联网模块。
+按键硬件基线 `80b9914` / CI run `52108030699` 已由用户确认；新触控行为与独立 Linux 联网诊断尚需各自的构建和实机证据。
+
 Actions 的 checkout 与 upload-artifact 均使用经官方公开 Git ref 验证的完整 commit SHA；没有 release、凭据、账户或设备自动化。

@@ -95,6 +95,17 @@ class StagingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'forbidden'):
             stage.stage(self.tree, self.preview, ROOT / 'upstream-anchors.json')
 
+    def test_touch_source_requires_generated_header_before_mutating_checkout(self):
+        stage = module('stage_preview')
+        inf = self.preview / 'ShengPickerPreviewDxe.inf'
+        inf.write_text(inf.read_text() + ' generated/ShengTouchFirmware.h\n')
+        board = self.tree / 'Platforms/Xiaomi/shengPkg/sheng.dsc'
+        before = board.read_bytes()
+        with self.assertRaisesRegex(ValueError, 'touch.*header'):
+            stage.stage(self.tree, self.preview, ROOT / 'upstream-anchors.json')
+        self.assertEqual(board.read_bytes(), before)
+        self.assertFalse((self.tree / 'Platforms/Xiaomi/shengPkg/ShengPickerPreview').exists())
+
     def test_retained_pcd_settings_have_reachable_declaration_packages(self):
         # Removing all consumers of a DEC must not orphan inherited PCD settings.
         # Facts come from actual pinned DEC/INF metadata, independently of staging.

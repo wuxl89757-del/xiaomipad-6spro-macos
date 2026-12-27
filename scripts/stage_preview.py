@@ -8,6 +8,7 @@ SPDX-License-Identifier: BSD-2-Clause
 """
 import argparse
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import re
@@ -18,6 +19,8 @@ FIRMWARE_REVISION = 'f8cd5789f33614fabee0901fbb512b050efbaa58'
 BOARD = 'Platforms/Xiaomi/shengPkg'
 KEY = BOARD + '/Drivers/ShengKeyInputDxe'
 PREVIEW = 'shengPkg/ShengPickerPreview/ShengPickerPreviewDxe.inf'
+TOUCH_HEADER = 'generated/ShengTouchFirmware.h'
+TOUCH_FIRMWARE_SHA256 = '750508bb4d75472d35ce5852ec8470d66afa6bf4a4274c136b3759034260ef59'
 DSCS = [BOARD + '/sheng.dsc', 'Silicon/Qualcomm/KailuaPkg/KailuaPkg.dsc.inc',
         'Silicon/Qualcomm/QcomPkg/QcomPkg.dsc.inc',
         'Silicon/Silicium/SiliciumPkg/SiliciumPkg.dsc.inc']
@@ -93,6 +96,10 @@ def minimal_components():
             lines += ['  ' + path + ' {\n', '    <LibraryClasses>\n',
                       '      DebugLib|MdePkg/Library/BaseDebugLibNull/BaseDebugLibNull.inf\n',
                       '      ReportStatusCodeLib|MdePkg/Library/BaseReportStatusCodeLibNull/BaseReportStatusCodeLibNull.inf\n', '  }\n']
+        elif path == PREVIEW:
+            lines += ['  ' + path + ' {\n', '    <BuildOptions>\n',
+                      '      *_*_AARCH64_CC_FLAGS = -I$(WORKSPACE)/Platforms/Xiaomi/shengPkg/ShengPickerPreview/compat\n',
+                      '  }\n']
         else:
             lines.append('  ' + path + '\n')
     return ''.join(lines)
@@ -159,12 +166,39 @@ def audit(root):
         raise ValueError('unexpected FDF include')
     for name in (KEY, BOARD + '/ShengPickerPreview'):
         check_sources(root / name)
+    preview = root / BOARD / 'ShengPickerPreview'
+    if TOUCH_HEADER in (preview / 'ShengPickerPreviewDxe.inf').read_text(encoding='utf-8'):
+        if not (preview / TOUCH_HEADER).is_file():
+            raise ValueError('touch generated header missing from staged sources')
     return {'dxe_modules': DXE, 'sec_module': SEC, 'storage_modules': [],
             'variable_modules': [], 'os_launch': False, 'ram_gb': 16,
             'vendor_hw': 0, 'boot_guard': 0}
 
 
-def stage(root, preview, anchor_file):
+def verified_touch_header(preview, touch_header, touch_firmware):
+    """Recreate the pinned firmware header before mutating any upstream file."""
+    uses_touch = TOUCH_HEADER in (preview / 'ShengPickerPreviewDxe.inf').read_text(encoding='utf-8')
+    if (preview / TOUCH_HEADER).exists():
+        raise ValueError('touch generated header must remain outside public source')
+    if not uses_touch and touch_header is None and touch_firmware is None:
+        return None
+    if not uses_touch or touch_header is None or touch_firmware is None:
+        raise ValueError('touch generated header and firmware inputs are required together')
+    touch_header, touch_firmware = Path(touch_header), Path(touch_firmware)
+    data = touch_firmware.read_bytes()
+    if len(data) != 245760 or hashlib.sha256(data).hexdigest() != TOUCH_FIRMWARE_SHA256:
+        raise ValueError('touch firmware size or SHA256 differs from the pinned device input')
+    generator_path = preview / 'tools/generate_touch_firmware.py'
+    spec = importlib.util.spec_from_file_location('sheng_touch_staging_generator', generator_path)
+    generator = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(generator)
+    canonical = generator.render(generator.verify_firmware(touch_firmware)).encode('ascii')
+    if touch_header.read_bytes() != canonical:
+        raise ValueError('touch generated header does not match pinned firmware and generator')
+    return canonical
+
+
+def stage(root, preview, anchor_file, touch_header=None, touch_firmware=None):
     root, preview = Path(root), Path(preview)
     anchors = json.loads(Path(anchor_file).read_text(encoding='utf-8'))
     for name, digest in anchors.items():
@@ -174,6 +208,7 @@ def stage(root, preview, anchor_file):
     if not (preview / 'ShengPickerPreviewDxe.inf').is_file():
         raise ValueError('preview INF missing')
     check_sources(preview)
+    touch_bytes = verified_touch_header(preview, touch_header, touch_firmware)
     target = root / BOARD / 'ShengPickerPreview'
     if target.exists():
         raise ValueError('preview target already exists; use a fresh checkout')
@@ -215,7 +250,15 @@ def stage(root, preview, anchor_file):
     for name, text in edits.items():
         (root / name).write_text(text, encoding='utf-8', newline='\n')
     shutil.copytree(preview, target, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
-    return audit(root)
+    if touch_bytes is not None:
+        (target / TOUCH_HEADER).parent.mkdir(parents=True, exist_ok=True)
+        (target / TOUCH_HEADER).write_bytes(touch_bytes)
+    report = audit(root)
+    if touch_bytes is not None:
+        report['touch_firmware'] = {'bytes': 245760, 'sha256': TOUCH_FIRMWARE_SHA256,
+                                    'header_sha256': hashlib.sha256(touch_bytes).hexdigest(),
+                                    'generated_in_disposable_checkout': True}
+    return report
 
 
 def main():
@@ -224,11 +267,13 @@ def main():
     parser.add_argument('--preview', required=True, type=Path)
     parser.add_argument('--anchors', type=Path, default=Path(__file__).resolve().parents[1] / 'upstream-anchors.json')
     parser.add_argument('--report', required=True, type=Path)
+    parser.add_argument('--touch-header', type=Path)
+    parser.add_argument('--touch-firmware', type=Path)
     args = parser.parse_args()
     revision = subprocess.check_output(['git', '-C', str(args.uefi), 'rev-parse', 'HEAD'], text=True).strip()
     if revision != FIRMWARE_REVISION:
         raise SystemExit('unexpected firmware revision: ' + revision)
-    report = stage(args.uefi, args.preview, args.anchors)
+    report = stage(args.uefi, args.preview, args.anchors, args.touch_header, args.touch_firmware)
     report['firmware_revision'] = revision
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')

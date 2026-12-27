@@ -4,13 +4,18 @@
 菜单借用 OnePlus Pad 2 Pro 项目的中英双语界面，在 sheng 原有 UEFI 显示和按键基础上运行。
 选择 Android 或 macOS 只显示预览提示，不启动系统。菜单不安装系统、不访问存储、不改变槽位、不写 NVRAM。
 
+已验证的按键基线为源码 `80b9914` / CI run `52108030699`：用户确认中英界面显示和音量/电源按键操作成功。
+当前源码继续加入 sheng NT36532E 触控；**新触控镜像仍需独立编译和实机观察**，不能沿用按键基线的验证结论。
+联网属于另一个 RAM Linux 诊断环境；本 UEFI 构建不包含 Wi-Fi、网络下载或系统安装功能。
+
 固件使用 sheng 的内存保留、CPU/GIC、ABL 帧缓冲交接和 SPMI 按键代码。
 独立构建配置只保留 SEC、DXE Core、PCD、RuntimeDxe、CpuDxe、ArmGicDxe、时钟、DevicePath、SimpleFb、按键输入和最后运行的预览驱动。
 按键驱动的控制台变量注册被移除；界面直接查找 SimpleTextInput。BDS、变量驱动、文件系统、分区、UFS、USB 存储、RAMdisk、DarwinBoot 和系统加载器均不进入此预览。
 
 ## GitHub Actions 构建
 
-在仓库的 **Actions → Build sheng picker preview → Run workflow** 启动；推送 `main` 也会启动。
+在仓库的 **Actions → Build sheng picker preview → Run workflow** 启动；推送 `main` 且改动预览源码、测试、脚本、固定输入或此工作流也会启动。
+单独修改根目录说明文档或 `installer-diag/` 不会重建此固件。
 无需 secrets，工作流只有 `contents: read` 权限，不自动发布 Release。
 Ubuntu 24.04 上使用系统 Python 3.12 和明确指定的 LLVM/Clang/LLD 18；不依赖 runner 默认的 Swift 工具链。
 
@@ -18,6 +23,11 @@ Ubuntu 24.04 上使用系统 Python 3.12 和明确指定的 LLVM/Clang/LLD 18；
 不会抓取或构建 macOS/XNU，也不包含 Apple 二进制或 OnePlus 的硬件固件。
 所有裁剪和按键修改只发生在 `.build/preview/` 的独立副本；上游内存、显示、CPU 代码和安全库映射保持原样。
 安全构建标志沿用 sheng 契约；此预览没有加载外部镜像的路径。
+
+触控沿用目标 NT36532E 的纯协议/核心源码，使用保守 GPIO SPI 适配；初始化和轮询安排在应用 TPL，失败时保留按键操作。
+控制器固件来自固定设备提交的 `firmware/novatek/novatek_nt36532_n81a_fw_csot.bin`，长度 245760 字节，SHA256 为 `750508bb4d75472d35ce5852ec8470d66afa6bf4a4274c136b3759034260ef59`。
+它只在 CI/本地构建的 `.build/` 下生成 C 头文件，再复制到暂存固件；生成文件不进入公开源码。
+基础检查先于 fetch；fetch 后必须再运行真实固件协议/C 编译测试和生成头一致性暂存测试，随后才编译固件。
 
 成功构建的 `sheng-picker-preview-16gb` artifact 包含：
 
@@ -34,6 +44,9 @@ DTB 的 `/reserved-memory/splash_region` 必须为 `label=cont_splash_region`、
 ```bash
 python3 -m unittest discover -s tests -v
 python3 preview/tests/run_host_tests.py --require-compiler
+# 已有固定设备固件时，执行与 CI 相同的 fetch 后门禁：
+python3 preview/tests/run_host_tests.py --firmware /path/to/novatek_nt36532_n81a_fw_csot.bin --require-compiler --require-firmware
+SHENG_TOUCH_FIRMWARE=/path/to/novatek_nt36532_n81a_fw_csot.bin python3 -m unittest discover -s tests -p test_touch_staging.py -v
 # Ubuntu 24.04，安装工作流所列依赖并启用 Python venv 后：
 bash scripts/build-preview.sh
 ```
@@ -41,6 +54,7 @@ bash scripts/build-preview.sh
 构建目录须没有空格。重复构建请使用新的 `BUILD_ROOT`，例如 `BUILD_ROOT="$PWD/.build/run2" bash scripts/build-preview.sh`。
 构建脚本不执行任何 fastboot、刷写、切槽或设备操作。临时启动仍需先核对真实设备、镜像 SHA256 和恢复方式。
 CI 编译成功只证明此源码可以构建；屏幕、按键和返回 Android 的结果需要独立的 sheng 实机记录。
+触控初始化阶段、启动耗时、帧吞吐和坐标角点也需要记录；构建清单对新镜像仍标记 `hardware_tested=false`。
 
 ## 来源与许可
 

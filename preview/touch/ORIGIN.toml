@@ -1,0 +1,96 @@
+[upstream]
+repository = "https://github.com/UniXNU/ShengNovatekTouch"
+commit = "3a7a0be1334fbebaea5081400e2d5481de4a26b4"
+
+[donor]
+repository = "https://github.com/yzddmr6/onepluspad-2pro-macos"
+commit = "8ba1bacd308cd8c9f370867ffa0f331450a854c4"
+
+[target]
+repository = "https://github.com/UniXNU/UniXNU-sheng"
+commit = "57c106525f340cb869d4f6f98501bc7a1fcbc054"
+coordinate_source = "package/TouchProbe.cpp: publish()"
+
+[[file]]
+path = "touch/upstream/NvtProtocol.c"
+origin = "NvtProtocol.c"
+commit = "3a7a0be1334fbebaea5081400e2d5481de4a26b4"
+sha256 = "0a96972cdf94b37b784ce2aee0d620aef591f49a2bbdd6b385ffb73ddc636f20"
+license = "Apache-2.0"
+
+[[file]]
+path = "touch/upstream/NvtProtocol.h"
+origin = "NvtProtocol.h"
+commit = "3a7a0be1334fbebaea5081400e2d5481de4a26b4"
+sha256 = "67866d0eae703cb7a2c095a9b1fddc03078f1addf1c5f088990694805f381208"
+license = "Apache-2.0"
+
+[[file]]
+path = "touch/upstream/NvtTouchCore.c"
+origin = "NvtTouchCore.c"
+commit = "3a7a0be1334fbebaea5081400e2d5481de4a26b4"
+sha256 = "5f8dc1cb7aa358862565649f91c35ae2f4b640d04301663bac7e9e907853ddfd"
+license = "Apache-2.0"
+
+[[file]]
+path = "touch/upstream/NvtTouchCore.h"
+origin = "NvtTouchCore.h"
+commit = "3a7a0be1334fbebaea5081400e2d5481de4a26b4"
+sha256 = "2b1eba8429b15ef9a3b7e29365ff3be94720193dde151f3fa2b4a08c7448b169"
+license = "Apache-2.0"
+
+[[file]]
+path = "touch/upstream/LICENSE"
+origin = "LICENSE"
+commit = "3a7a0be1334fbebaea5081400e2d5481de4a26b4"
+sha256 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+license = "Apache-2.0"
+
+[[file]]
+path = "touch/upstream/NOTICE"
+origin = "NOTICE"
+commit = "3a7a0be1334fbebaea5081400e2d5481de4a26b4"
+sha256 = "1641d4ebb472defcd272fdf91c1a75695a1d3e86be0d7e6aeccf733eb8b8b18e"
+license = "Apache-2.0"
+
+[[file]]
+path = "touch/upstream/Test/nvt-protocol.c"
+origin = "Test/nvt-protocol.c"
+commit = "3a7a0be1334fbebaea5081400e2d5481de4a26b4"
+sha256 = "1e52a820c707af1664ee8d698680efbe75c9be492d8924de7277d589a37b609b"
+license = "Apache-2.0"
+
+[[file]]
+path = "touch/upstream/Test/touch-core.c"
+origin = "Test/touch-core.c"
+commit = "3a7a0be1334fbebaea5081400e2d5481de4a26b4"
+sha256 = "dba060731c6f235d9949dbcdd1624d2346a39284912eb1cad9ff7bce3e750069"
+license = "Apache-2.0"
+
+[[file]]
+path = "touch/donor/TouchSpiTiming.h"
+origin = "drivers/common/touch/TouchSpiTiming.h"
+commit = "8ba1bacd308cd8c9f370867ffa0f331450a854c4"
+sha256 = "f79cd0b70fcdb93643de9d378c3b999b7bab4b7f0ecd50098591d64b07183f31"
+license = "BSD-2-Clause-Patent"
+
+[[file]]
+path = "touch/donor/TouchSpiTlmm.h"
+origin = "drivers/common/touch/TouchSpiTlmm.h"
+commit = "8ba1bacd308cd8c9f370867ffa0f331450a854c4"
+sha256 = "f1103b3565709812b401ef1c0d41ceafaa1f166f77483ad53f0668cb0e5c4a50"
+license = "BSD-2-Clause-Patent"
+
+[[file]]
+path = "touch/target/TouchBoard.h"
+origin = "package/TouchBoard.h"
+commit = "57c106525f340cb869d4f6f98501bc7a1fcbc054"
+sha256 = "279096ba9f2e38b2d804e882d8070e6c91bee35078d0861908d6bb20128428ca"
+license = "BSD-2-Clause-Patent"
+
+[[file]]
+path = "touch/target/LICENSE"
+origin = "LICENSE"
+commit = "57c106525f340cb869d4f6f98501bc7a1fcbc054"
+sha256 = "5b1d3d911103cb0f41641ec0964c5ac1f7e229f57aa072b6ac38bae913a1307b"
+license = "BSD-2-Clause-Patent"

@@ -7,13 +7,18 @@
 #include "Internal.h"
 #include "PreviewState.h"
 #include "PreviewMessages.h"
+#include "ShengTouch.h"
+#include "ShengTouchLogic.h"
 #include <Library/UefiBootServicesTableLib.h>
+#include <Library/TimerLib.h>
 #include <Protocol/SimpleTextIn.h>
 
 STATIC UNIXNU_CONFIG              mConfig;
 STATIC UNIXNU_UI                  mUi;
 STATIC struct sheng_preview_state mState;
 STATIC EFI_EVENT                  mProtocolWake;
+STATIC BOOLEAN                    mInputError;
+STATIC BOOLEAN                    mTouchWasDown;
 
 STATIC_ASSERT (SCAN_UP == 1 && SCAN_DOWN == 2 && SCAN_RIGHT == 3 && SCAN_LEFT == 4,
                "Preview key decoder must match UEFI scan codes");
@@ -108,9 +113,56 @@ DrawPreview (
     Status = mState.lang ? SHENG_PREVIEW_SELECT_ZH : SHENG_PREVIEW_SELECT_EN;
 
   UniXNUUiPickerDrawStatus (&mUi, 0, Status);
-  UniXNUUiPickerDrawStatus (&mUi, 1, mState.lang ? SHENG_PREVIEW_HINT_ZH : SHENG_PREVIEW_HINT_EN);
+  UniXNUUiPickerDrawStatus (&mUi, 1, ShengTouchStatus ());
   // The notice band is redrawn on every frame and never replaced by an OS acknowledgement.
   UniXNUUiPickerDrawStatus (&mUi, 2, SHENG_PREVIEW_NOTICE);
+}
+
+STATIC
+VOID
+ServicePhysicalKeys (
+  VOID
+  )
+{
+  EFI_SIMPLE_TEXT_INPUT_PROTOCOL *Input = LocateInput ();
+  if (Input == NULL)
+    return;
+  // Bounded drain, also called from normal-TPL SPI work. It never polls touch.
+  for (UINTN Count = 0; Count < 8; ++Count) {
+    EFI_INPUT_KEY Key;
+    EFI_STATUS Status = Input->ReadKeyStroke (Input, &Key);
+    if (Status == EFI_NOT_READY)
+      break;
+    mInputError = EFI_ERROR (Status);
+    if (mInputError)
+      break;
+    if (sheng_preview_step (&mState, sheng_preview_decode_key (Key.ScanCode, Key.UnicodeChar)))
+      DrawPreview (TRUE, FALSE);
+  }
+}
+
+STATIC
+BOOLEAN
+ReadTouch (
+  VOID
+  )
+{
+  EFI_ABSOLUTE_POINTER_PROTOCOL *Pointer = ShengTouchPointer ();
+  EFI_ABSOLUTE_POINTER_STATE State;
+  if (Pointer == NULL) {
+    mTouchWasDown = FALSE;
+    return FALSE;
+  }
+  if (EFI_ERROR (Pointer->GetState (Pointer, &State)))
+    return FALSE;
+  BOOLEAN Down = (State.ActiveButtons & EFI_ABSP_TouchActive) != 0;
+  BOOLEAN Press = Down && !mTouchWasDown;
+  mTouchWasDown = Down;
+  if (!Press || mUi.Gop == NULL)
+    return FALSE;
+  UINT32 X = picker_scale_coord (State.CurrentX, Pointer->Mode->AbsoluteMinX, Pointer->Mode->AbsoluteMaxX, mUi.Width);
+  UINT32 Y = picker_scale_coord (State.CurrentY, Pointer->Mode->AbsoluteMinY, Pointer->Mode->AbsoluteMaxY, mUi.Height);
+  return sheng_preview_tap (&mState, mUi.Width, mUi.Height, X, Y) != 0;
 }
 
 EFI_STATUS
@@ -120,12 +172,13 @@ ShengPickerPreviewDxeEntry (
   IN EFI_SYSTEM_TABLE *SystemTable
   )
 {
-  EFI_EVENT Events[2];
+  EFI_EVENT Events[3];
+  EFI_EVENT TouchTimer = NULL;
   EFI_EVENT NotifyEvents[2];
   VOID *Registrations[2];
   EFI_GUID *Protocols[2] = { &gEfiGraphicsOutputProtocolGuid, &gEfiSimpleTextInProtocolGuid };
   EFI_STATUS Status;
-  BOOLEAN InputError = FALSE;
+  UINT64 LastDrawMs = 0;
   (VOID)ImageHandle;
   (VOID)SystemTable;
 
@@ -158,6 +211,19 @@ ShengPickerPreviewDxeEntry (
     }
   }
 
+  // An ordinary timer only wakes WaitForEvent. All bus/firmware/frame work runs
+  // below in the application loop, with keys serviced between bounded chunks.
+  Status = gBS->CreateEvent (EVT_TIMER, TPL_APPLICATION, NULL, NULL, &TouchTimer);
+  if (!EFI_ERROR (Status))
+    Status = gBS->SetTimer (TouchTimer, TimerPeriodic, 100000U); // 10 ms, not a throughput promise.
+  if (EFI_ERROR (Status)) {
+    if (TouchTimer != NULL)
+      gBS->CloseEvent (TouchTimer);
+    TouchTimer = NULL;
+    ShengTouchUnavailable ();
+  }
+  DrawPreview (LocateInput () != NULL, mInputError);
+
   // This is deliberately the last APRIORI DXE. Protocol notifications and the key driver
   // run from Boot Services events; there is no BDS, console connection or OS launch here.
   for (;;) {
@@ -167,21 +233,33 @@ ShengPickerPreviewDxeEntry (
     Events[0] = mProtocolWake;
     if (Input != NULL)
       Events[EventCount++] = Input->WaitForKey;
-    DrawPreview (Input != NULL, InputError);
+    UINTN TimerIndex = EventCount;
+    if (TouchTimer != NULL)
+      Events[EventCount++] = TouchTimer;
     Status = gBS->WaitForEvent (EventCount, Events, &Signalled);
     if (EFI_ERROR (Status)) {
       DrawPreview (Input != NULL, TRUE);
       HoldPreview ();
     }
-    if (Signalled == 0 || Input == NULL)
+    if (Signalled == 0) {
+      DrawPreview (Input != NULL, mInputError);
       continue;
-
-    EFI_INPUT_KEY Key;
-    Status = Input->ReadKeyStroke (Input, &Key);
-    if (Status == EFI_NOT_READY)
-      continue;
-    InputError = EFI_ERROR (Status);
-    if (!InputError)
-      sheng_preview_step (&mState, sheng_preview_decode_key (Key.ScanCode, Key.UnicodeChar));
+    }
+    if (TouchTimer != NULL && Signalled == TimerIndex) {
+      CHAR16 Previous[96];
+      StrCpyS (Previous, ARRAY_SIZE (Previous), ShengTouchStatus ());
+      ServicePhysicalKeys ();
+      ShengTouchStep (ServicePhysicalKeys);
+      BOOLEAN Changed = ReadTouch ();
+      UINT64 NowMs = GetTimeInNanoSecond (GetPerformanceCounter ()) / 1000000U;
+      if (Changed || StrCmp (Previous, ShengTouchStatus ()) != 0 || NowMs - LastDrawMs >= 1000U) {
+        DrawPreview (LocateInput () != NULL, mInputError);
+        LastDrawMs = NowMs;
+      }
+    } else {
+      ServicePhysicalKeys ();
+      if (mInputError)
+        DrawPreview (Input != NULL, TRUE);
+    }
   }
 }

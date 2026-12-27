@@ -4,6 +4,17 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - '.github/workflows/build-preview.yml'
+      - '.gitattributes'
+      - 'preview/**'
+      - '!preview/**/*.md'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'source-lock.json'
+      - 'upstream-anchors.json'
+      - 'LICENSE'
+      - 'LICENSES/**'
 
 permissions:
   contents: read

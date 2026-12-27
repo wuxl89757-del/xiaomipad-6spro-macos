@@ -3,6 +3,15 @@
   "device": {"url": "https://github.com/UniXNU/UniXNU-sheng.git", "commit": "57c106525f340cb869d4f6f98501bc7a1fcbc054"},
   "soc": {"url": "https://github.com/UniXNU/UniXNU-sm8550-common.git", "commit": "507be685956d29a7e0f256f44547b732618c5375"},
   "donor": {"url": "https://github.com/yzddmr6/onepluspad-2pro-macos.git", "commit": "8ba1bacd308cd8c9f370867ffa0f331450a854c4"},
+  "touch_driver": {"url": "https://github.com/UniXNU/ShengNovatekTouch.git", "commit": "3a7a0be1334fbebaea5081400e2d5481de4a26b4", "import_manifest": "preview/touch/ORIGIN.toml"},
+  "touch_firmware": {
+    "source": "device",
+    "path": "firmware/novatek/novatek_nt36532_n81a_fw_csot.bin",
+    "bytes": 245760,
+    "sha256": "750508bb4d75472d35ce5852ec8470d66afa6bf4a4274c136b3759034260ef59",
+    "generator": "preview/tools/generate_touch_firmware.py",
+    "generated_header": "generated/ShengTouchFirmware.h"
+  },
   "mu_gitlinks": {
     "Common/Mu": "b8d46c71610318e36a661819e1e3c0b8bdda413a",
     "Common/Mu_OEM_Sample": "b70b4b7bb02c43bf9db2172dfb3ed0457e2361d6",

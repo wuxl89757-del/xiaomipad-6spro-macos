@@ -20,6 +20,8 @@ done
 UEFI_DIR="$BUILD_ROOT/uefi-sheng"
 DEVICE_DIR="$BUILD_ROOT/device"
 SOC_DIR="$BUILD_ROOT/soc"
+TOUCH_FIRMWARE="$DEVICE_DIR/firmware/novatek/novatek_nt36532_n81a_fw_csot.bin"
+TOUCH_HEADER="$BUILD_ROOT/touch-generated/ShengTouchFirmware.h"
 JOBS=${JOBS:-4}
 
 run_logged() {
@@ -86,8 +88,17 @@ PY
 run_logged safety-tests python3 -m unittest discover -s "$ROOT/tests" -v
 run_logged picker-tests python3 "$ROOT/preview/tests/run_host_tests.py" --require-compiler
 run_logged fetch fetch_inputs
+# The real public controller firmware is available only after the pinned device
+# checkout. Keep its protocol/compiler gate distinct from pre-fetch unit tests.
+run_logged touch-firmware-tests python3 "$ROOT/preview/tests/run_host_tests.py" \
+  --firmware "$TOUCH_FIRMWARE" --require-compiler --require-firmware
+run_logged touch-staging-tests env SHENG_TOUCH_FIRMWARE="$TOUCH_FIRMWARE" \
+  python3 -m unittest discover -s "$ROOT/tests" -p test_touch_staging.py -v
+run_logged touch-generation python3 "$ROOT/preview/tools/generate_touch_firmware.py" \
+  --firmware "$TOUCH_FIRMWARE" --output "$TOUCH_HEADER"
 run_logged staging python3 "$ROOT/scripts/stage_preview.py" --uefi "$UEFI_DIR" \
-  --preview "$ROOT/preview" --report "$BUILD_ROOT/staging.json"
+  --preview "$ROOT/preview" --report "$BUILD_ROOT/staging.json" \
+  --touch-header "$TOUCH_HEADER" --touch-firmware "$TOUCH_FIRMWARE"
 
 # Environment and defines follow the target build-uefi-sheng.sh contract.
 # BaseTools comes from the target Mu gitlink, without a UniXNU dependency.
