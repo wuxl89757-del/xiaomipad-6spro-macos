@@ -1,0 +1,59 @@
+## @file
+# Fixed read-only RAM Linux diagnostic launcher. No picker or touch code.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+[Defines]
+  INF_VERSION = 0x0001001B
+  BASE_NAME = ShengLinuxLaunchDxe
+  FILE_GUID = 4F08521C-8966-4AB8-9AA3-2D4EED49543F
+  MODULE_TYPE = DXE_DRIVER
+  VERSION_STRING = 0.1
+  ENTRY_POINT = ShengLinuxLaunchDxeEntry
+[Sources]
+  ShengLinuxLaunchDxe.c
+  ShengLinuxLaunch.c
+  ShengLinuxLaunch.h
+  ShengLinuxTables.c
+  ShengLinuxMemory.c
+  ShengLinuxVolume.c
+  ShengLinuxPolicy.c
+  ShengLinuxPolicy.h
+  ShengLinuxHandoff.c
+  ShengLinuxHandoff.h
+  ShengLinuxMemoryEvidence.h
+  ShengLinuxArtifact.h
+  ShengLinuxTypes.h
+  generated/ShengLinuxArtifact.h
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  CryptoPkg/CryptoPkg.dec
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  BaseLib
+  BaseMemoryLib
+  BaseCryptLib
+  DebugLib
+  DevicePathLib
+  MemoryAllocationLib
+  HobLib
+  PcdLib
+  PrintLib
+[Protocols]
+  gEfiGraphicsOutputProtocolGuid
+  gEfiSimpleTextOutProtocolGuid
+  gEfiBlockIoProtocolGuid
+  gEfiDevicePathProtocolGuid
+  gEfiSimpleFileSystemProtocolGuid
+  gEfiLoadedImageProtocolGuid
+  gEfiSecurityArchProtocolGuid
+  gEfiSecurity2ArchProtocolGuid
+[Guids]
+  gFdtTableGuid
+  gEfiFileInfoGuid
+[Pcd]
+  gEfiMdeModulePkgTokenSpaceGuid.PcdFirmwareVendor
+[Depex]
+  TRUE

@@ -1,0 +1,61 @@
+# Fixed RAM Linux launcher runtime
+
+This separate profile automatically attempts the exact pinned RAM diagnostic
+through standard UEFI `LoadImage` / `StartImage`. It does not build or enter the
+picker, initialize Novatek/SPI/DMA, create timers, discover storage/configuration,
+write EFI variables or supply an external initrd. Build/profile instructions are
+in README.md. This candidate has not been qualified on hardware.
+
+The only descriptor is the build-generated `mShengLinuxArtifact`, typed by
+ShengLinuxArtifact.h. Fixed paths are `\boot\Image` and `\boot\sheng.dtb`;
+the UTF-16 command line is `rdinit=/init ro console=tty0 loglevel=4 sheng.diag=1`.
+Sizes and hashes bind raw Image/DTB, decoded FAT and exact packed bytes. The
+packed file length, mailbox page-rounded length and SEC's page-rounded
+reservation are separate values, including the possibly unaligned source base.
+
+SEC evidence uses the exact revision1 80-byte header and 40-byte normalized
+regions in ShengLinuxMemoryEvidence.h. It must be published from the same SEC
+MemoryMapLib instance after successful consumption/MMU initialization; a DXE
+library getter cannot qualify it. Runtime rejects missing/duplicate/fallback or
+inconsistent evidence, reparses actual original-x0 FDT bytes, and checks every
+Linux-usable WB EFI descriptor against live banks, prepared usable source
+regions, live/mainline fixed reservations, source hardware cuts and boot inputs.
+This includes the potentially reclaimed rmtfs region0xCCD00000..0xCCF80000.
+Size-only reusable linux,cma is left to Linux; no physical CMA address is guessed.
+
+The launcher binds pinned GraphicsConsole on the exact SimpleFb GOP vendor
+device path, checks the physical framebuffer/mode/stride did not change,
+publishes genuine ConOut/StdErr and a persistent FirmwareVendor, and validates
+table CRCs. Console setup precedes memory/volume hard stops. A console failure
+uses only a bounded original hexadecimal GOP glyph display: `L` plus two hex
+checkpoint digits, followed by sixteen hex EFI_STATUS digits. This error display
+does not qualify a missing text console for Linux. If even the existing GOP or
+Boot Services are invalid, only DEBUG output may be available.
+
+Normal text checkpoints are L0 console/table, L1 SEC evidence, L2 actual memory
+map/conflicting range, L4 owned read-only RAM/FAT, L5 file hashes, L6 mainline
+DTB/reservations/table, L7 LoadImage, L8 loaded footprint/fixed options, L9 the
+one StartImage attempt, and L10 returned/cleanup status. A visible error is a
+stop. First failure stage/status are retained separately in diagnostics. Image
+authentication uses the unchanged inherited SecurityStub/verification policy;
+rejection has no alternate loading path.
+
+On a returned attempt, the shared handoff controller unloads any child,
+restores the previous DTB table/CRC and frees its DTB pages only after safe
+unload/restoration. Failed cleanup retains owned pages. The terminal DXE stays
+resident in CpuDeadLoop after any return, so absent BDS or image unloading cannot
+erase that state or invalidate retained options/context. It does not reset or
+retry. Root's existing manual long-power exit is the recovery path. A successful
+StartImage call or returned EFI_SUCCESS is not Linux entry evidence.
+
+Run `python linux-launch/tests/run_host_tests.py --require-compiler` before
+payload preparation, and then add `--require-dtb --dtb PATH` for the exact
+matching DTB. Native tests compile the actual production policy and one-shot
+handoff controller: malformed evidence, actual FDT geometry, all Linux-usable
+types, overlaps/wrap, rmtfs/CMA, fixed stream short/trailing/error reads, table
+CRC, exact path/artifact/mailbox contract, and authentication/options/final-gate
+failures/cleanup retention. Missing compiler is explicitly UNRUN and is fatal
+with the required flag. AArch64 build, actual standard-driver/security dispatch,
+live memory compatibility and observed Linux/USB/network remain separate gates.
+
+See NOTICE.runtime and ORIGIN.runtime.toml for exact derivative boundaries.

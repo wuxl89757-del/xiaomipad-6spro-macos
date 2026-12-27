@@ -1,0 +1,171 @@
+{
+  "schema": 1,
+  "profile": "sheng-efi-linux-bridge-16gb",
+  "base_source_lock_sha256": "0df12d238036fbcba12250f3ad3d1629ce57c447bd36670aa11763baf046ad33",
+  "sources": {
+    "firmware": {
+      "url": "https://github.com/UniXNU/uefi-sheng.git",
+      "commit": "f8cd5789f33614fabee0901fbb512b050efbaa58"
+    },
+    "device": {
+      "url": "https://github.com/UniXNU/UniXNU-sheng.git",
+      "commit": "57c106525f340cb869d4f6f98501bc7a1fcbc054"
+    },
+    "soc": {
+      "url": "https://github.com/UniXNU/UniXNU-sm8550-common.git",
+      "commit": "507be685956d29a7e0f256f44547b732618c5375"
+    },
+    "donor": {
+      "url": "https://github.com/yzddmr6/onepluspad-2pro-macos.git",
+      "commit": "8ba1bacd308cd8c9f370867ffa0f331450a854c4"
+    },
+    "touch_driver": {
+      "url": "https://github.com/UniXNU/ShengNovatekTouch.git",
+      "commit": "3a7a0be1334fbebaea5081400e2d5481de4a26b4",
+      "import_manifest": "preview/touch/ORIGIN.toml"
+    },
+    "touch_dma": {
+      "url": "https://github.com/UniXNU/QcomGeniSpi.git",
+      "commit": "d73c35bae52f2404477c352239920ca5df8fba01",
+      "historical_core": "24d4779e28a6536f18d42bdcb1ea5ce8f5a09009",
+      "historical_gitlink": "drivers/QcomGeniSpi",
+      "stale_catalog_commit_not_used": "eac47baefe6a5d2368a70351e6ad1b6361bedbe2",
+      "target_smmu_commit": "57c106525f340cb869d4f6f98501bc7a1fcbc054",
+      "target_smmu_path": "package/SmmuBypass.h",
+      "import_manifest": "preview/touch/DMA_ORIGIN.toml"
+    },
+    "touch_firmware": {
+      "source": "device",
+      "path": "firmware/novatek/novatek_nt36532_n81a_fw_csot.bin",
+      "bytes": 245760,
+      "sha256": "750508bb4d75472d35ce5852ec8470d66afa6bf4a4274c136b3759034260ef59",
+      "generator": "preview/tools/generate_touch_firmware.py",
+      "generated_header": "generated/ShengTouchFirmware.h"
+    },
+    "mu_gitlinks": {
+      "Common/Mu": "b8d46c71610318e36a661819e1e3c0b8bdda413a",
+      "Common/Mu_OEM_Sample": "b70b4b7bb02c43bf9db2172dfb3ed0457e2361d6",
+      "Mu_Basecore": "cfb93724a06ff86ff5ba971413368a7809ee42a5"
+    },
+    "reference_core": "24d4779e28a6536f18d42bdcb1ea5ce8f5a09009",
+    "reference_build_contract": "UniXNU-sheng/scripts/build-uefi-sheng.sh",
+    "profile": "sheng-16gb-picker-preview-only"
+  },
+  "core": {
+    "url": "https://github.com/UniXNU/UniXNU.git",
+    "commit": "24d4779e28a6536f18d42bdcb1ea5ce8f5a09009"
+  },
+  "openssl_gitlink": {
+    "path": "Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl",
+    "commit": "67b5686b4419b4cb8caa502711c41815f5279751"
+  },
+  "artifact": {
+    "repository": "wuxl89757-del/xiaomipad-6spro-macos",
+    "source": "5732bccb1af2ffd906b3a389dcbb6cefc8363863",
+    "run_id": 52124476317,
+    "artifact_id": 17983087764,
+    "name": "sheng-ram-diag-16gb-candidate",
+    "zip_bytes": 65951298,
+    "zip_sha256": "5e6275dd6dd44a741d13d3c75516a40be216938df9c34e736036eae30952ebd5",
+    "image_member": "sheng-ram-diag-16gb-candidate.img",
+    "image_bytes": 65540096,
+    "image_sha256": "474e1cc74fc0cdcd214d24d3be19fd0567b4f1df576420f3ccaee4478524ed98",
+    "members": [
+      "SHA256SUMS",
+      "build-host-packages.log",
+      "build.log",
+      "kernel.config",
+      "manifest.json",
+      "modules.json",
+      "sheng-ram-diag-16gb-candidate.img",
+      "sheng.dts",
+      "source-lock.json",
+      "ui-keyboard-protocol.log",
+      "ui-protocol.log",
+      "ui-test-empty.png",
+      "ui-test-fixtures.json",
+      "ui-test-password.png",
+      "ui-test-proxy.png"
+    ]
+  },
+  "linux": {
+    "image_bytes": 92420608,
+    "image_sha256": "df308607cff524cfc83e8115fa1d5f403e08bbdbe9b71e68f6a2862a53da5186",
+    "image_memory_bytes": 93061120,
+    "dtb_bytes": 144735,
+    "dtb_sha256": "d0e4d4b375abecdba77cbeddd549dc48196d86c7644b910c468b3d4796a3ce83",
+    "config_sha256": "347cc8034228795af48dbad9f3c36070ca6fd48a97159d776d2a30e9de4b996a",
+    "source_lock_sha256": "b4c07ba159ce944744080841e69d70a8ffff1897b8185b3c468caa7ae7c7f649",
+    "image_path": "\\boot\\Image",
+    "dtb_path": "\\boot\\sheng.dtb",
+    "command_line": "rdinit=/init ro console=tty0 loglevel=4 sheng.diag=1",
+    "initramfs": "embedded xz; no external initrd"
+  },
+  "transport": {
+    "fd_base": 2802843648,
+    "fd_bytes": 3145728,
+    "fat_bytes": 134217728,
+    "outer_dtb_bytes": 3221,
+    "outer_dtb_sha256": "076697adecef4c05655320ebc9fff1a9d7a0577e5f49311596c89460da0c9d70",
+    "original_shim_bytes": 336,
+    "original_shim_sha256": "fa92451241e64f6504b086568153f67db6f49398c8928f55b3b6e9fdabefb4e7",
+    "packed_limit_bytes": 199229440,
+    "mailbox_limit_bytes": 268435456,
+    "boot_limit_exclusive": 201326592
+  },
+  "source_anchors": {
+    "Platforms/Xiaomi/shengPkg/sheng.dsc": "2c90727e7dd72a39af6b764eb0b4ed2de602d79fe6da088f27c8e5318d4a4646",
+    "Platforms/Xiaomi/shengPkg/sheng.fdf": "0554c765ff1ec5d2989ba006818b30c5ef61aa6a559990fb511cfa849235af32",
+    "Silicon/Qualcomm/KailuaPkg/KailuaPkg.dsc.inc": "52efb45e7e73f6647dfbebd5ca191d39453e0718a501f4a012cfcd2ff014b713",
+    "Silicon/Qualcomm/QcomPkg/QcomPkg.dsc.inc": "5f68deef53401b7b51b7a69d40f779a7bc514789e75f31a31abb9ad2fa110bb8",
+    "Silicon/Silicium/SiliciumPkg/SiliciumPkg.dsc.inc": "82f76ccf6e6341caeda867ad42d2bd8a34bba00dbeb4282bdf5a5bbc2875c8b8",
+    "Platforms/Xiaomi/shengPkg/Library/MemoryMapLib/MemoryMapLib.c": "9bcab54a47cb95b964c59e0920853c2545de13fc1c8deedd5a0fb19355aee1fd",
+    "Platforms/Xiaomi/shengPkg/Library/MemoryMapLib/ShengMemoryMap.h": "63286814d2c5f19f6bb171c19d090dfe797568476a0cf836aae5af1fa800c6dc",
+    "Platforms/Xiaomi/shengPkg/Library/MemoryMapLib/MemoryMapLib.inf": "44378936264e7354f82cf497daaca5dee8e24f853332e8adae387c74e59540d1",
+    "Platforms/Xiaomi/shengPkg/Library/PlatformSecLib/PlatformSec.c": "fdd7250fa75615d7f5ab4c4983b1c5157ef1eeef5003ec94a1bc093421608486",
+    "Platforms/Xiaomi/shengPkg/Library/PlatformSecLib/PlatformSecLib.inf": "3249871dbdccc1ec9eca1f09be5c07235df746a5905837bd68c7fa7b1c6702bd",
+    "Silicon/Silicium/SiliciumPkg/Sec/Sec.c": "98fc2f2ef462774bca5435bf2e9a9e12a69857ef04582d9290f733d95afb7df1",
+    "Silicon/Silicium/SiliciumPkg/Sec/Sec.inf": "c9e6168e99ea7f609dff5594f16d1f79501bc819d45c4fea120179b5f76d4f9f",
+    "Silicon/Silicium/SiliciumPkg/Library/MemoryInitPeiLib/MemoryInitPei.c": "bd9e725793efe2b5c8e9a854dfeb0147ef0352c75ea4cb35baa97df7c49ce410",
+    "Silicon/Silicium/SiliciumPkg/Include/Library/MemoryMapLib.h": "c60c4b80e81388d40148cc014a25f22a20a89a1722c6dd0f1e784efa3268816b",
+    "Silicon/Silicium/SiliciumPkg/Common.fdf.inc": "20a0aeb14304c5fc6678985ea413701d9288fe3971dc43dadcc9d03c6feac2a7",
+    "BootShim/BootShim.S": "7d4644a567cab186818c542692dbae559d2e1cea8ed2020d48171f6894ab444e"
+  },
+  "core_anchors": {
+    "scripts/unixnu/ramdisk.py": "f18cff13c60bdee8ccdb55f92c0572c8fab4675be8ff3afb2761861ca11f0c3a",
+    "package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.c": "22398430f7fc3509dc04f2c30b86249de54868158498980590428f5965fbb919",
+    "package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.inf": "844b6538f609a43a4f3ec5c8f927feb13f588854054eb6a4f13a855653dbb76f",
+    "LICENSE": "5b1d3d911103cb0f41641ec0964c5ac1f7e229f57aa072b6ac38bae913a1307b"
+  },
+  "security_override_sha256": "ac2469b83e42dfc591c0fa771e7c297e909a407e2aaec7571609531fb75699df",
+  "source_git_blob_sha256": {
+    "Platforms/Xiaomi/shengPkg/sheng.dsc": "2c90727e7dd72a39af6b764eb0b4ed2de602d79fe6da088f27c8e5318d4a4646",
+    "Platforms/Xiaomi/shengPkg/sheng.fdf": "0554c765ff1ec5d2989ba006818b30c5ef61aa6a559990fb511cfa849235af32",
+    "Silicon/Qualcomm/KailuaPkg/KailuaPkg.dsc.inc": "52efb45e7e73f6647dfbebd5ca191d39453e0718a501f4a012cfcd2ff014b713",
+    "Silicon/Qualcomm/QcomPkg/QcomPkg.dsc.inc": "5f68deef53401b7b51b7a69d40f779a7bc514789e75f31a31abb9ad2fa110bb8",
+    "Silicon/Silicium/SiliciumPkg/SiliciumPkg.dsc.inc": "82f76ccf6e6341caeda867ad42d2bd8a34bba00dbeb4282bdf5a5bbc2875c8b8",
+    "Platforms/Xiaomi/shengPkg/Library/MemoryMapLib/MemoryMapLib.c": "9bcab54a47cb95b964c59e0920853c2545de13fc1c8deedd5a0fb19355aee1fd",
+    "Platforms/Xiaomi/shengPkg/Library/MemoryMapLib/ShengMemoryMap.h": "63286814d2c5f19f6bb171c19d090dfe797568476a0cf836aae5af1fa800c6dc",
+    "Platforms/Xiaomi/shengPkg/Library/MemoryMapLib/MemoryMapLib.inf": "44378936264e7354f82cf497daaca5dee8e24f853332e8adae387c74e59540d1",
+    "Platforms/Xiaomi/shengPkg/Library/PlatformSecLib/PlatformSec.c": "fdd7250fa75615d7f5ab4c4983b1c5157ef1eeef5003ec94a1bc093421608486",
+    "Platforms/Xiaomi/shengPkg/Library/PlatformSecLib/PlatformSecLib.inf": "3249871dbdccc1ec9eca1f09be5c07235df746a5905837bd68c7fa7b1c6702bd",
+    "Silicon/Silicium/SiliciumPkg/Sec/Sec.c": "602fe8677697c29889a2eaf04b89517b223a18ef4b8b2a6872165e2c03ca5437",
+    "Silicon/Silicium/SiliciumPkg/Sec/Sec.inf": "0d4a9f6a1896cdd65491db3effa5c638b3a8a171be1d192651835738767ed392",
+    "Silicon/Silicium/SiliciumPkg/Library/MemoryInitPeiLib/MemoryInitPei.c": "bd9e725793efe2b5c8e9a854dfeb0147ef0352c75ea4cb35baa97df7c49ce410",
+    "Silicon/Silicium/SiliciumPkg/Include/Library/MemoryMapLib.h": "c60c4b80e81388d40148cc014a25f22a20a89a1722c6dd0f1e784efa3268816b",
+    "Silicon/Silicium/SiliciumPkg/Common.fdf.inc": "20a0aeb14304c5fc6678985ea413701d9288fe3971dc43dadcc9d03c6feac2a7",
+    "BootShim/BootShim.S": "7d4644a567cab186818c542692dbae559d2e1cea8ed2020d48171f6894ab444e"
+  },
+  "core_git_blob_sha256": {
+    "scripts/unixnu/ramdisk.py": "f18cff13c60bdee8ccdb55f92c0572c8fab4675be8ff3afb2761861ca11f0c3a",
+    "package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.c": "22398430f7fc3509dc04f2c30b86249de54868158498980590428f5965fbb919",
+    "package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.inf": "844b6538f609a43a4f3ec5c8f927feb13f588854054eb6a4f13a855653dbb76f",
+    "LICENSE": "5b1d3d911103cb0f41641ec0964c5ac1f7e229f57aa072b6ac38bae913a1307b"
+  },
+  "anchor_text_encoding": "UTF-8 with LF normalization; canonical raw Git blob digests retained separately",
+  "shared_abi_sha256": {
+    "ShengLinuxMemoryEvidence.h": "dbeccdfc98be306eb1cb863fc82207b141a4693b660cfe4289200bb3d1fafd37",
+    "ShengLinuxTypes.h": "8379dba74f5d9a7f2a6cd77bda0591d6f77b52f5d87b8e16876e2f80d455d511",
+    "ShengLinuxArtifact.h": "b05df89f9961212354f5e7ef96a5a11d0cea0ebac7bb794f69185b62fd30495b"
+  }
+}

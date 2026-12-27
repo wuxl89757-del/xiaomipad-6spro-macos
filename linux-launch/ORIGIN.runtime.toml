@@ -1,0 +1,47 @@
+schema = 1
+kind = "modified-derivatives-and-source-facts"
+
+[[reference]]
+repository = "https://github.com/UniXNU/UniXNU"
+revision = "24d4779e28a6536f18d42bdcb1ea5ce8f5a09009"
+path = "package/UniXNUPkg/Library/UniXNULib/Boot.c"
+sha256 = "674f34b0ea51b7a077e79a130c8f85d41638160fbaf7238dd120fd888222b6d3"
+derived_files = ["ShengLinuxLaunch.c", "ShengLinuxHandoff.c"]
+license = "BSD-2-Clause-Patent"
+
+[[reference]]
+repository = "https://github.com/UniXNU/UniXNU"
+revision = "24d4779e28a6536f18d42bdcb1ea5ce8f5a09009"
+path = "package/UniXNUPkg/Library/UniXNULib/Inject.c"
+sha256 = "a0072e04b6ff233746aec973d38e288bdcc689481f660f043fbf8f3b8a9d4943"
+derived_files = ["ShengLinuxLaunch.c"]
+license = "BSD-2-Clause-Patent"
+
+[[reference]]
+repository = "https://github.com/UniXNU/UniXNU"
+revision = "24d4779e28a6536f18d42bdcb1ea5ce8f5a09009"
+path = "package/UniXNUPkg/Library/UniXNULib/Volume.c"
+sha256 = "ab9a7b36a258cfb43b8c15fee86393ec9a1978e9b3d3e8d8e2a83b2f36bdbff2"
+derived_files = ["ShengLinuxVolume.c"]
+license = "BSD-2-Clause-Patent"
+
+[[reference]]
+repository = "https://github.com/yzddmr6/onepluspad-2pro-macos"
+revision = "8ba1bacd308cd8c9f370867ffa0f331450a854c4"
+path = "firmware/boot-manager/UniXNULaunchDxe.c"
+sha256 = "98308996ac81bf38007b8447398f2442fe78ed8a9ce0c44b648b839075089ed8"
+scope = "runtime FirmwareVendor allocation and system-table CRC convention only"
+derived_files = ["ShengLinuxTables.c"]
+license = "BSD-2-Clause-Patent"
+
+[[source_fact]]
+repository = "https://github.com/UniXNU/uefi-sheng"
+revision = "f8cd5789f33614fabee0901fbb512b050efbaa58"
+path = "Platforms/Xiaomi/shengPkg/Library/MemoryMapLib/MemoryMapLib.c"
+scope = "range bounds, reservation policies, prepared descriptor semantics"
+
+[[source_fact]]
+repository = "https://github.com/ianchb/sm8550-mainline"
+revision = "87ac0f2347eb433933841e6854950dd90e96e6b2"
+path = "drivers/firmware/efi/efi-init.c"
+scope = "Linux usable WB EFI memory type values; no implementation copied"

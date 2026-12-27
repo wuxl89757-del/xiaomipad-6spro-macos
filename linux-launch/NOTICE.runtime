@@ -1,0 +1,24 @@
+Sheng RAM Linux launcher runtime
+
+New runtime code and original compact hexadecimal fallback glyphs:
+Copyright (c) 2026, sheng boot port contributors.
+SPDX-License-Identifier: BSD-2-Clause-Patent
+
+ShengLinuxLaunch.c and ShengLinuxVolume.c are narrow modified derivatives of
+the standard EFI load, DTB publication and read-only file sequences in:
+  UniXNU/UniXNU@24d4779e28a6536f18d42bdcb1ea5ce8f5a09009
+  package/UniXNUPkg/Library/UniXNULib/{Boot.c,Inject.c,Volume.c}
+  Copyright (c) 2026, UniXNU contributors. All rights reserved.
+  SPDX-License-Identifier: BSD-2-Clause-Patent
+
+ShengLinuxTables.c follows only the runtime FirmwareVendor-copy/CRC convention
+from yzddmr6/onepluspad-2pro-macos@8ba1bacd308cd8c9f370867ffa0f331450a854c4,
+firmware/boot-manager/UniXNULaunchDxe.c:103-114, BSD-2-Clause-Patent.
+No donor boot guards, persistent mailbox actions, disk discovery or reset path
+are incorporated. See LICENSE.runtime.BSD-2-Clause-Patent.
+
+ShengLinuxPolicy.c / ShengLinuxMemory.c implement independent bounded checks
+against documented source facts in the pinned target MemoryMapLib and Linux
+EFI memory-type contract. No GPL Linux implementation or kernel data is copied
+into the launcher. No modified source here is described as a canonical import.
+The matching kernel/DTB remain separately supplied immutable build inputs.

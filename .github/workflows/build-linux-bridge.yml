@@ -1,0 +1,56 @@
+name: Build sheng fixed EFI Linux bridge
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'linux-launch/**'
+      - '!linux-launch/**/*.md'
+      - '.github/workflows/build-linux-bridge.yml'
+      - 'source-lock.json'
+      - '.gitattributes'
+      - 'LICENSE'
+      - 'LICENSES/**'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: sheng-linux-bridge-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bridge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out bridge source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Install pinned-family firmware and FAT tools
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential clang-18 llvm-18 lld-18 uuid-dev nasm device-tree-compiler python3.12 python3.12-venv git ca-certificates mtools
+          python3.12 -m venv .build/bridge-venv
+          .build/bridge-venv/bin/python -m pip install --disable-pip-version-check antlr4-python3-runtime==4.13.2 pefile==2024.8.26 toml==0.10.2
+          mkdir -p dist/linux-bridge/logs
+          dpkg-query -W > dist/linux-bridge/logs/build-host-packages.log
+      - name: Verify immutable payload and build separate EFI bridge
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source .build/bridge-venv/bin/activate
+          bash linux-launch/tools/build-linux-bridge.sh
+      - name: Upload bridge and measured closure evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sheng-efi-linux-bridge-16gb
+          if-no-files-found: warn
+          retention-days: 7
+          path: dist/linux-bridge/

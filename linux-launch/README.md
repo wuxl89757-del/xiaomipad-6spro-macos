@@ -1,0 +1,34 @@
+# sheng EFI Linux 诊断桥
+
+这是独立的、自动启动固定 RAM Linux 诊断镜像的候选构建。它复用已验证的 Linux 输入和曾成功显示菜单的 UEFI v4 外层，不重新编译 Linux，也不初始化现有菜单、Novatek、GENI/DMA 或输入轮询。
+
+原始 Linux 源码 `5732bcc` / Actions run `52124476317` / artifact `17983087764` 的直接 v0 临时启动曾被 ABL 以 `Load Error` 拒绝。本桥尚需独立 CI、产物审查和实机验证，不能把输入检查或 `StartImage` 调用当作 Linux 启动成功。运行时契约与停止条件见 [RUNTIME.md](RUNTIME.md)。
+
+## 固定输入与构建
+
+[input-lock.json](input-lock.json) 同时锁定原始产物的仓库、源码、run、artifact ID、ZIP 字节数和 SHA256，以及原始 EFI Image、配套 DTB、配置和源码清单哈希。工具只读取该产物已有的内嵌 root/modules/firmware，不重建或替换它们。缺失或过期输入会停止，不会选“最新”产物或其他内核。
+
+工作流 **Build sheng fixed EFI Linux bridge** 使用 Ubuntu 24.04、LLVM18、原有固定 Mu/固件/设备/核心版本及 OpenSSL gitlink。只有 `contents: read` 与 `actions: read` 权限；下载 API 使用内置 token，HTTPS 重定向到签名存储 URL 时明确去掉授权头，不记录 token 或签名 URL。已有同 SHA 的验证缓存可以离线使用。
+
+```bash
+python3 -m unittest discover -s linux-launch/tests -p 'test_build_*.py' -v
+# 原生 C 模型也必须通过；完整工具依赖见独立 workflow。
+python3 linux-launch/tests/run_host_tests.py --require-compiler
+bash linux-launch/tools/build-linux-bridge.sh
+```
+
+默认中间目录为 `.build/linux-bridge`，必须全新且路径没有空格。缓存为 `.build/bridge-artifact-cache/<完整 ZIP SHA>/artifact.zip`。可用 `BRIDGE_WORK` / `BRIDGE_CACHE` 指定其他隔离目录。工具不会删除旧构建目录，也不会执行设备命令、发布 Release 或写入内部磁盘。
+
+## 产物与检查
+
+产物 `sheng-efi-linux-bridge-16gb` 包含外层镜像、`SHENG_EFI.fd`、manifest、输入锁、profile audit、完整 SHA256SUMS、阶段日志，以及 `profile/` 下实际生成的 DSC/FDF、模块 GUID/INF 哈希、SEC 证据补丁快照、实际库/PCD/DEPEX 构建报告和 SecurityStub DEPEX 字节。
+
+FAT 是 128 MiB 的整卷 RAM FAT32，只含固定 `/boot/Image` 和 `/boot/sheng.dtb`；复制后逐文件读回。固定核心的 `ramdisk.py` 以 **TianoCompress --uefi** 编码 1 MiB 分块，再解码逐字节比较完整 FAT。新 payload-aware v4 packer 更新 BootShim ARM64 `image_size` 为 shim+3 MiB FD+4 KiB 填充后的 packed FAT，外部 Android ramdisk 仍为空。主线 DTB 只在 FAT 内，外层使用固定的 3221 字节 ABL dummy DTB。
+
+清单分开记录原始 ZIP/boot/raw PE、PE 加载跨度、FAT 逻辑大小、packed 精确长度、末块末尾、8 字节对齐尾部、4 KiB mailbox 长度、外层解压跨度、gzip、dummy DTB、Android 头/填充/完整镜像的实际大小和哈希。完整镜像必须严格小于 **201326592** 字节；这不是对 ABL 解压窗口的推测。
+
+独立 profile 为 SEC + 17 DXE，包括所需 RAM/DiskIo/Unicode/FAT、正常 SecurityStub 校验、HiiDatabase/GraphicsConsole 和最后的固定 launcher。没有 BDS、变量驱动、PartitionDxe、UFS、USB 存储、DarwinBoot、注册器或安装事务。原来的 preview/installer 构建和策略保持独立。
+
+SEC 在同一个 MemoryMapLib 实例中观察完整 live-FDT 准备，并在实际 MemoryPeim/MMU 消费成功后发布版本化 80+40N 字节 HOB；fallback、未消费或非 packed mailbox 路径不发布成功证据。运行时仍独立验证实际 EFI 内存图及保留区，冲突必须停止。原始映射/保留策略、`ENABLE_SECUREBOOT=1`、条件 image verifier override 和正常 OpenSSL 映射保留。认证失败会原样停止，不换加载器或放宽策略。
+
+源码锚点按 UTF-8/LF 文本规范化，以适应 Git 换行；输入锁另外保留上游原始 Git blob SHA256。共享 ABI 头在暂存时逐字节复制，生成的 artifact 头和所有二进制只保存在构建目录，不进入 Git。
