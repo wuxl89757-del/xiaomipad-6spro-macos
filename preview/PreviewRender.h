@@ -59,7 +59,7 @@ static inline int sheng_render_source_bytes(size_t x, size_t y, size_t width, si
     size_t row = (x + width) * SHENG_RENDER_PIXEL_BYTES;
     if (!stride) stride = width * SHENG_RENDER_PIXEL_BYTES;
     if (stride < row || stride % SHENG_RENDER_PIXEL_BYTES || stride > SHENG_RENDER_MAX_BYTES ||
-        y > SIZE_MAX - (height - 1U))
+        y > (size_t)-1 - (height - 1U))
         return 0;
     size_t last = y + height - 1U;
     if (last > (SHENG_RENDER_MAX_BYTES - row) / stride)
