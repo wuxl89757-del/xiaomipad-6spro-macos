@@ -13,6 +13,29 @@ from prepare_linux_payload import require,file_sha
 from stage_linux_bridge import BOARD,MEMORY,PLATFORM,SEC_SOURCE,INIT_SOURCE,DSCS
 
 
+def validate_security_dependency(raw,profile):
+    # Pinned DXE_DRIVER closure: module TRUE AND inherited DxePcdLib's PI PCD.
+    require(raw==bytes.fromhex('02f6f0a3134a26f03ef2e0dec512342f3408'),
+            'actual combined SecurityStub DEPEX differs from exact inherited PI PCD dependency')
+    producer='MdeModulePkg/Universal/PCD/Dxe/Pcd.inf'
+    security='MdeModulePkg/Universal/SecurityStubDxe/SecurityStubDxe.inf'
+    modules=profile.get('dxe_modules',[])
+    require(modules.count(producer)==1 and modules.count(security)==1,
+            'profile PCD producer/SecurityStub missing or duplicated')
+    require(modules.index(producer)<modules.index(security),'profile PCD producer order differs')
+    inventory=profile.get('module_inventory',[])
+    positions=[]
+    for path,guid in ((producer,'80CF7257-87AB-47F9-A3FE-D50B76D89541'),
+                      (security,'F80697E9-7FD6-4665-8646-88E33EF71DFC')):
+        found=[(i,item) for i,item in enumerate(inventory) if item.get('path')==path]
+        require(len(found)==1,'inventory PCD producer/SecurityStub missing or duplicated')
+        index,item=found[0]
+        require(item.get('guid')==guid and item.get('module_type')=='DXE_DRIVER',
+                'inventory PCD producer/SecurityStub identity differs')
+        positions.append(index)
+    require(positions[0]<positions[1],'inventory PCD producer order differs')
+
+
 def export(repo,work,dist,lock):
     uefi=work/'uefi-sheng';core=work/'core'
     payload=json.loads((work/'payload/payload.json').read_text())
@@ -30,7 +53,8 @@ def export(repo,work,dist,lock):
     require('ENABLE_SECUREBOOT=1' in log and 'ENABLE_SECUREBOOT=0' not in log,'actual compiler security define evidence differs')
     depex=list((uefi/'Build/shengPkg/DEBUG_CLANGPDB').rglob('SecurityStubDxe.depex'))
     depex=[path for path in depex if 'OUTPUT' in path.parts]
-    require(len(depex)==1 and depex[0].read_bytes()==b'\x06\x08','actual combined SecurityStub DEPEX is not TRUE END')
+    require(len(depex)==1,'actual combined SecurityStub DEPEX missing or duplicated')
+    validate_security_dependency(depex[0].read_bytes(),profile)
     output=dist/'profile';output.mkdir(parents=True,exist_ok=True)
     files={'sheng.dsc':uefi/DSCS[0],'sheng.fdf':uefi/BOARD/'sheng.fdf','SiliciumPkg.dsc.inc':uefi/DSCS[-1],
            'MemoryMapLib.c':uefi/MEMORY/'MemoryMapLib.c','ShengMemoryMap.h':uefi/MEMORY/'ShengMemoryMap.h',
