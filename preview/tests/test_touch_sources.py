@@ -2,10 +2,16 @@
 from pathlib import Path
 import hashlib
 import importlib.util
+import contextlib
+import io
+import os
+import sys
 import tempfile
 import re
 import tomllib
+from types import SimpleNamespace
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -84,6 +90,29 @@ class TouchSources(unittest.TestCase):
         admit = adapter.index("sheng_touch_snapshot(&mTouch->filter")
         self.assertLess(read, after)
         self.assertLess(after, admit)
+
+    def test_only_upstream_host_core_model_links_math_after_sources(self):
+        spec = importlib.util.spec_from_file_location("host_test_runner", ROOT / "tests/run_host_tests.py")
+        runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runner)
+        commands = []
+
+        def record(command, **kwargs):
+            commands.append(command)
+            return SimpleNamespace(stdout="host command assembly only\n", stderr="")
+
+        with mock.patch.dict(os.environ, {"CC": "assembly-only-cc"}), \
+             mock.patch.object(sys, "argv", ["run_host_tests.py"]), \
+             mock.patch.object(runner.subprocess, "run", side_effect=record), \
+             contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(runner.main(), 0)
+        compiled = [command for command in commands if command[0] == "assembly-only-cc"]
+        self.assertEqual(len(compiled), 4)
+        core = next(command for command in compiled if str(ROOT / "touch/upstream/Test/touch-core.c") in command)
+        self.assertEqual(core[-1], "-lm")
+        self.assertLess(core.index(str(ROOT / "touch/upstream/NvtTouchCore.c")), core.index("-lm"))
+        self.assertTrue(all("-lm" not in command for command in compiled if command is not core))
+        self.assertNotIn("-lm", (ROOT / "ShengPickerPreviewDxe.inf").read_text())
 
 
 if __name__ == "__main__":

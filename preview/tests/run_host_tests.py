@@ -46,7 +46,9 @@ def main():
         subprocess.run([str(touch_exe)], check=True)
         for source, library in [("touch-core.c", "NvtTouchCore.c"), ("nvt-protocol.c", "NvtProtocol.c")]:
             test_exe = Path(folder) / (source.replace(".c", ".exe" if os.name == "nt" else ""))
-            subprocess.run(compiler + ["-std=c11", "-O2", "-Wall", "-Wextra", str(upstream / "Test" / source), str(upstream / library), "-o", str(test_exe)], check=True)
+            # Only the host model uses exp/lround; firmware core remains integer-only.
+            link_flags = ["-lm"] if source == "touch-core.c" else []
+            subprocess.run(compiler + ["-std=c11", "-O2", "-Wall", "-Wextra", str(upstream / "Test" / source), str(upstream / library), "-o", str(test_exe)] + link_flags, check=True)
             command = [str(test_exe)]
             if source == "nvt-protocol.c" and args.firmware is not None:
                 command.append(str(args.firmware.resolve()))
