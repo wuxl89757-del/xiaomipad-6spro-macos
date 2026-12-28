@@ -159,23 +159,25 @@ class NetworkTests(unittest.TestCase):
 
 
 class PackingTests(unittest.TestCase):
-    def test_v4_roundtrip_with_no_external_ramdisk_or_bootloader_command_line(self):
+    def test_v0_roundtrip_with_separate_installer_ramdisk(self):
         payload = b'test-only-kernel' * 1000
-        packed = builder.pack_boot(payload)
-        self.assertEqual(builder.verify_boot(packed, payload),
-                         {'header_version': 4, 'header_size': 1584, 'page': 4096,
-                          'external_ramdisk_bytes': 0, 'kernel_bytes': len(payload)})
-        self.assertEqual(packed[4096:4096 + len(payload)], payload)
+        ramdisk = b'test-only-ramdisk'
+        packed = builder.pack_boot(payload, ramdisk)
+        self.assertEqual(builder.verify_boot(packed, payload, ramdisk),
+                         {'header_version': 0, 'page': 4096, 'kernel_addr': 0x8000,
+                          'ramdisk_addr': 0x01000000, 'tags_addr': 0x01e00000,
+                          'external_ramdisk_bytes': len(ramdisk), 'kernel_bytes': len(payload)})
+        self.assertEqual(builder.parse_boot(packed)['ramdisk'], ramdisk)
         self.assertNotIn(b'root=PARTLABEL', packed[:4096])
         self.assertNotIn('mem=', builder.CMDLINE)
         self.assertEqual(len(packed) % 4096, 0)
 
-    def test_transport_rejects_ramdisk_trailer_and_bad_version(self):
-        good = builder.pack_boot(b'kernel')
+    def test_transport_rejects_trailer_bad_version_and_missing_ramdisk(self):
+        good = builder.pack_boot(b'kernel', b'ramdisk')
         for bad in (good + b'x', good[:8], good[:40] + struct.pack('<I', 3) + good[44:],
-                    good[:12] + struct.pack('<I', 64) + good[16:]):
+                    good[:-1] + b'x', builder.pack_boot(b'kernel', b'')):
             with self.assertRaises(ValueError):
-                builder.verify_boot(bad, b'kernel')
+                builder.verify_boot(bad, b'kernel', b'ramdisk')
 
     def test_module_closure_includes_dependencies_and_rejects_missing(self):
         deps = 'kernel/a.ko: kernel/b.ko\nkernel/b.ko:\nkernel/c.ko:\n'

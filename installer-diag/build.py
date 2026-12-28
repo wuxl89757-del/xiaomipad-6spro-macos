@@ -4,14 +4,14 @@
 
 Native Ubuntu 24.04 arm64: python3 installer-diag/build.py --work work/diag --out dist/installer-diag
 The released v0 image, kernel config and DTB are cross-checked against the matching .deb.
-The new UFS-disabled kernel embeds the installer and uses Android boot v4 for Fastboot.
+The UFS-disabled kernel and the installer initramfs occupy separate Android boot v0 sections.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-import gzip
 import hashlib
 import io
 import json
+import lzma
 import os
 from pathlib import Path
 import platform
@@ -33,7 +33,10 @@ FONT_NOTICES = {
     'FontAwesome5-LICENSE.txt': 'de784a808496d49f5f80dd9d1d6e9a51cff712cfbc339e7c25155631ae3cdb5d',
 }
 PAGE = 4096
-V4_HEADER_SIZE = 1584
+KERNEL_ADDR = 0x8000
+TAGS_ADDR = 0x01e00000
+# The same sheng Android v0 RAM-boot layout used by nixos-sheng.
+RAMDISK_ADDR = 0x01000000
 CMDLINE = 'rdinit=/init ro console=tty0 loglevel=4 udmabuf.size_limit_mb=256'
 
 
@@ -141,30 +144,33 @@ def kernel_image_sizes(image):
     return {'kernel_image_file_bytes': len(image), 'kernel_image_memory_bytes': memory_bytes}
 
 
-def pack_boot(kernel):
-    """Use the same v4 envelope as the proven sheng Fastboot builds."""
+def pack_boot(kernel, ramdisk):
+    """Keep the gzip kernel and compressed initramfs in separate legacy sections."""
     header = bytearray(PAGE)
     header[:8] = b'ANDROID!'
-    struct.pack_into('<4I', header, 8, len(kernel), 0, 0, V4_HEADER_SIZE)
-    struct.pack_into('<I', header, 40, 4)
-    return bytes(header) + kernel + bytes(-len(kernel) % PAGE)
+    struct.pack_into('<10I', header, 8, len(kernel), KERNEL_ADDR, len(ramdisk), RAMDISK_ADDR,
+                     0, 0, TAGS_ADDR, PAGE, 0, 0)
+    image_id = hashlib.sha1()
+    for part in (kernel, ramdisk, b''):
+        image_id.update(part)
+        image_id.update(struct.pack('<I', len(part)))
+    header[576:596] = image_id.digest()
+    return bytes(header) + kernel + bytes(-len(kernel) % PAGE) + ramdisk + bytes(-len(ramdisk) % PAGE)
 
 
-def verify_boot(data, kernel):
-    if not PAGE <= len(data) < LOCK['max_image_bytes'] or data[:8] != b'ANDROID!':
-        raise ValueError('bad Android boot image size or magic')
-    size, ramdisk, os_version, header_size = struct.unpack_from('<4I', data, 8)
-    version = struct.unpack_from('<I', data, 40)[0]
-    if (size, ramdisk, os_version, header_size, version) != (len(kernel), 0, 0, V4_HEADER_SIZE, 4):
-        raise ValueError('unexpected Android v4 header')
-    if any(data[24:40]) or any(data[44:PAGE]):
-        raise ValueError('unexpected header fields or padding')
-    if len(data) != PAGE + size + (-size % PAGE) or any(data[PAGE + size:]):
-        raise ValueError('unexpected payload length or padding')
-    if data[PAGE:PAGE + size] != kernel:
+def verify_boot(data, kernel, ramdisk):
+    if not ramdisk or len(data) >= LOCK['max_image_bytes']:
+        raise ValueError('invalid RAM installer lengths')
+    parsed = parse_boot(data)
+    if (parsed['kernel_addr'], parsed['ramdisk_addr'], parsed['tags_addr'], parsed['cmdline']) != (
+            KERNEL_ADDR, RAMDISK_ADDR, TAGS_ADDR, b''):
+        raise ValueError('unexpected v0 RAM installer addresses or command line')
+    if parsed['kernel'] != kernel or parsed['ramdisk'] != ramdisk:
         raise ValueError('boot packing round trip failed')
-    return {'header_version': version, 'header_size': header_size, 'page': PAGE,
-            'external_ramdisk_bytes': ramdisk, 'kernel_bytes': size}
+    if data != pack_boot(parsed['kernel'], parsed['ramdisk']):
+        raise ValueError('unexpected legacy image ID, metadata or padding')
+    return {'header_version': 0, 'page': PAGE, 'kernel_addr': KERNEL_ADDR, 'ramdisk_addr': RAMDISK_ADDR,
+            'tags_addr': TAGS_ADDR, 'external_ramdisk_bytes': len(ramdisk), 'kernel_bytes': len(kernel)}
 
 
 def module_closure(dep_text, roots):
@@ -508,45 +514,26 @@ def kernel_make(source, env, *targets):
     command(['make', '-j4', 'ARCH=arm64', 'LLVM=-18', *targets], source, env)
 
 
-def kernel_config(source, root):
+def kernel_config(source):
     args = [source / 'scripts/config', '--file', source / '.config',
-            '--disable', 'LOCALVERSION_AUTO', '--set-str', 'LOCALVERSION', '-sheng-diag-87ac0f2347eb',
+            '--disable', 'LOCALVERSION_AUTO', '--set-str', 'LOCALVERSION', '-sheng-install-87ac0f2347eb',
             '--disable', 'SCSI_UFSHCD', '--disable', 'SCSI_UFSHCD_PLATFORM', '--disable', 'SCSI_UFS_QCOM',
             '--disable', 'PHY_QCOM_QMP_UFS', '--disable', 'DEBUG_INFO', '--enable', 'DEBUG_INFO_NONE',
             '--disable', 'DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT', '--disable', 'DEBUG_INFO_DWARF4',
             '--disable', 'DEBUG_INFO_DWARF5', '--disable', 'DEBUG_INFO_BTF', '--disable', 'DEBUG_INFO_BTF_MODULES',
-            '--set-str', 'CMDLINE', CMDLINE, '--enable', 'CMDLINE_FORCE', '--enable', 'INITRAMFS_FORCE',
-            '--set-str', 'INITRAMFS_SOURCE', str(root),
-            '--disable', 'INITRAMFS_COMPRESSION_GZIP', '--enable', 'INITRAMFS_COMPRESSION_XZ',
-            '--disable', 'INITRAMFS_COMPRESSION_NONE']
+            '--set-str', 'CMDLINE', CMDLINE, '--enable', 'CMDLINE_FORCE', '--disable', 'INITRAMFS_FORCE',
+            '--set-str', 'INITRAMFS_SOURCE', '', '--enable', 'RD_XZ']
     command(args)
 
 
-def verify_initramfs_compression(config):
-    required = ('INITRAMFS_COMPRESSION_XZ', 'RD_GZIP', 'RD_XZ', 'DECOMPRESS_XZ', 'XZ_DEC')
-    selected = re.findall(r'^CONFIG_INITRAMFS_COMPRESSION_(\w+)=y$', config, re.M)
-    if selected != ['XZ'] or any('CONFIG_' + key + '=y\n' not in config for key in required):
-        raise ValueError('expected XZ initramfs choice and retained gzip/XZ decoder capabilities')
-
-
-def verify_same_kernel_config(module_config, final_config):
-    # Disabled/absent options both mean n. Every assigned driver, ABI, toolchain
-    # and security option must agree; only the documented root path may differ.
-    def options(config):
-        return {key: value for key, value in re.findall(r'^CONFIG_(\w+)=(.*)$', config, re.M)
-                if key != 'INITRAMFS_SOURCE' and value != 'n'}
-    before, after = options(module_config), options(final_config)
-    changed = sorted(key for key in before.keys() | after.keys() if before.get(key) != after.get(key))
-    if changed:
-        raise ValueError('module/final kernel config changed: ' + ', '.join(changed))
-
-
-def refresh_initramfs(source):
-    # Exact pinned usr/Makefile generated targets. Removing BOTH forces newc
-    # generation from the completed root and then compression, not stale CPIO
-    # recompression. No source, dependency list or root file is removed.
-    for name in ('initramfs_data.cpio', 'initramfs_inc_data'):
-        (source / 'usr' / name).unlink(missing_ok=True)
+def verify_installer_config(config):
+    options = set(config.splitlines())
+    required = {'CONFIG_BLK_DEV_INITRD=y', 'CONFIG_RD_XZ=y', 'CONFIG_INITRAMFS_SOURCE=""',
+                'CONFIG_CMDLINE_FORCE=y', f'CONFIG_CMDLINE="{CMDLINE}"'}
+    if not required <= options or 'CONFIG_INITRAMFS_FORCE=y' in options:
+        raise ValueError('installer kernel must accept the separate XZ initramfs and use its own command line')
+    if re.search(r'^CONFIG_(?:SCSI_UFSHCD|SCSI_UFS_QCOM)=[ym]$', config, re.M):
+        raise ValueError('internal UFS host support must be disabled')
 
 
 def build(work, out, cache):
@@ -594,13 +581,10 @@ def build(work, out, cache):
     env = dict(os.environ, KBUILD_BUILD_USER='sheng-diag', KBUILD_BUILD_HOST='github-actions',
                KBUILD_BUILD_TIMESTAMP=time.strftime('%Y-%m-%d %H:%M:%S +0000', time.gmtime(epoch)),
                KBUILD_BUILD_VERSION='1', SOURCE_DATE_EPOCH=str(epoch))
-    # Keep the nonempty staged RAM root in the first pass so Kconfig's
-    # INITRAMFS_SOURCE-dependent compression choice is really XZ for modules too.
-    # This intermediate incomplete-root Image is never exported or booted.
-    kernel_config(source, root)
+    kernel_config(source)
     kernel_make(source, env, 'olddefconfig')
-    module_config = (source / '.config').read_text()
-    verify_initramfs_compression(module_config)
+    final_config = (source / '.config').read_text()
+    verify_installer_config(final_config)
     kernel_make(source, env, 'Image.gz', 'qcom/sm8550-xiaomi-sheng.dtb')
     # Direct single-module targets are supported by this pinned kernel Makefile.
     targets = [p.removeprefix('kernel/').removesuffix('.zst') for p in closure]
@@ -628,22 +612,13 @@ def build(work, out, cache):
     # Preserve applicable source notices and exact config alongside the binary.
     shutil.copyfile(source / 'COPYING', root / 'usr/share/licenses/Linux-COPYING')
     shutil.copyfile(source / 'LICENSES/preferred/GPL-2.0', root / 'usr/share/licenses/Linux-GPL-2.0')
+    if final_config != (source / '.config').read_text():
+        raise ValueError('kernel and module configuration changed during the build')
     initramfs = newc(root)
-    (out / 'initramfs.cpio.gz').write_bytes(gzip.compress(initramfs, mtime=0))
-    kernel_config(source, root)
-    kernel_make(source, env, 'olddefconfig')
-    final_config = (source / '.config').read_text()
-    verify_same_kernel_config(module_config, final_config)
-    verify_initramfs_compression(final_config)
-    if re.search(r'^CONFIG_(?:SCSI_UFSHCD|SCSI_UFS_QCOM)=', final_config, re.M):
-        raise ValueError('internal UFS host support must be disabled')
-    if 'CONFIG_INITRAMFS_SOURCE="' + str(root) + '"' not in final_config:
-        raise ValueError('embedded initramfs config missing')
-    for option in ('CMDLINE_FORCE=y', 'INITRAMFS_FORCE=y', f'CMDLINE="{CMDLINE}"'):
-        if 'CONFIG_' + option + '\n' not in final_config:
-            raise ValueError('installer must use its own command line and built-in initramfs')
-    refresh_initramfs(source)
-    kernel_make(source, env, 'Image.gz', 'qcom/sm8550-xiaomi-sheng.dtb')
+    ramdisk = lzma.compress(initramfs, check=lzma.CHECK_CRC32,
+                            filters=[{'id': lzma.FILTER_LZMA2, 'dict_size': 1024 * 1024}])
+    if lzma.decompress(ramdisk) != initramfs:
+        raise ValueError('XZ initramfs did not round trip')
     image_gz = (source / 'arch/arm64/boot/Image.gz').read_bytes()
     dtb = (source / 'arch/arm64/boot/dts/qcom/sm8550-xiaomi-sheng.dtb').read_bytes()
     payload = image_gz + dtb
@@ -651,8 +626,8 @@ def build(work, out, cache):
     if raw_image != (source / 'arch/arm64/boot/Image').read_bytes():
         raise ValueError('Image.gz does not reproduce the actual built Image file')
     image_sizes = kernel_image_sizes(raw_image)
-    candidate = pack_boot(payload)
-    transport = verify_boot(candidate, payload)
+    candidate = pack_boot(payload, ramdisk)
+    transport = verify_boot(candidate, payload, ramdisk)
     (out / 'sheng-install-update-16gb.img').write_bytes(candidate)
     (out / 'kernel.config').write_text(final_config)
     (out / 'modules.json').write_text(json.dumps({'release': release, 'modules': rebuilt_closure}, indent=2) + '\n')
@@ -663,7 +638,8 @@ def build(work, out, cache):
                 'image_bytes': len(candidate), 'partition_limit_bytes': LOCK['max_image_bytes'],
                 'kernel_image_gzip_bytes': len(image_gz), **image_sizes,
                 'transport': transport, 'kernel_cmdline': CMDLINE,
-                'initramfs': 'embedded in source-built kernel; ignores bootloader-provided initrd',
+                'initramfs': 'separate XZ archive in the Android v0 ramdisk section',
+                'initramfs_uncompressed_bytes': len(initramfs),
                 'initramfs_compression': 'xz',
                 'busybox_applets': applets, 'ufs_host': 'disabled in final config',
                 'runtime_storage': 'never mounted; fallback BLKROSET guard; no disk-write operations',

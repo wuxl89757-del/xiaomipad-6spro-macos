@@ -2,7 +2,7 @@
 
 This separate Linux image opens Install and Update on the Xiaomi Pad 6S Pro (sheng) 16 GB SKU. It uses the existing fbdev and evdev touch path, scans and joins Wi-Fi, obtains an IP address and checks the project's public release feed over HTTPS. This preview reads release metadata in RAM.
 
-ABL returned `Load Error` on the earlier v0 diagnostic. This candidate uses the same v4 envelope as the project's Fastboot-tested firmware builds. Direct Linux entry and on-device networking require a new hardware test.
+ABL returned `Load Error` on the earlier v0 diagnostic with an embedded RAM root. The v4 installer test returned `Booting OKAY` and showed a black screen. A repack of the same kernel into v2 left the device in Fastboot. The new v0 candidate moves the RAM root into its own section so ABL loads the smaller kernel separately. Direct Linux entry and on-device networking still need verification.
 
 ## Build
 
@@ -21,11 +21,11 @@ The builder requires a fresh work directory. It has no device commands and does 
 
 Primary release 7.3.4 at kernel commit `87ac0f2347eb433933841e6854950dd90e96e6b2` was downloaded and verified. The release image and Debian package have the same kernel payload, DTB and configuration. Their exact hashes and sizes are in [PROVENANCE.md](PROVENANCE.md).
 
-The primary v0 image supplies the reference kernel and sheng DTB. The installer rebuilds their source, disables the internal UFS host and embeds the RAM root. Its v4 envelope contains `Image.gz` followed by the sheng DTB and has an empty ramdisk section. The kernel uses its own command line and built-in initramfs when the bootloader supplies a vendor ramdisk.
+The primary v0 image supplies the reference kernel and sheng DTB. The installer rebuilds their source and disables the internal UFS host. Its v0 kernel section contains `Image.gz` followed by the sheng DTB. The XZ-compressed installer filesystem is in the distinct ramdisk section, following the layout of the [nixos-sheng RAM boot experiment](https://github.com/DotRedstone/nixos-sheng/blob/main/docs/uboot-efi-experiment_zh.md).
 
-The first build pass uses the staged RAM root so the actual XZ compression choice remains selected while producing the matching kernel and 20 selected modules in the pinned reference dependency closure. Its intermediate incomplete-root Image is never exported or booted. After adding those modules and notices, the second pass forces regeneration of both generated CPIO and compressed archive from the completed root. The parsed module/final configs must agree except for the documented initramfs source path, which is the same in both current passes. The builder checks every module's vermagic, runs `depmod`, verifies the resulting dependency closure, and never strips signatures, force-loads a module or bypasses a kernel module check. The upstream configuration has module signing and modversions disabled; the builder does not claim it contains signed modules.
+The builder compiles the kernel and the 20 modules in the pinned reference dependency closure with one kernel configuration. It checks each module's vermagic and runs `depmod` before making the final RAM root. The kernel has a fixed RAM-only command line and the XZ decoder for that root.
 
-The builder checks the v4 payload, padding, empty ramdisk, version and length. The manifest records `initramfs_compression`, `kernel_image_gzip_bytes`, `kernel_image_file_bytes` and the ARM64 header's `kernel_image_memory_bytes`.
+The builder checks the v0 kernel and ramdisk sections, lengths, addresses, metadata and padding. The manifest records both ramdisk lengths, `kernel_image_gzip_bytes`, `kernel_image_file_bytes` and the ARM64 header's `kernel_image_memory_bytes`.
 
 ## RAM and storage boundaries
 

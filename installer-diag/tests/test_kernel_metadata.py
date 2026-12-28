@@ -2,7 +2,6 @@
 import importlib.util
 from pathlib import Path
 import struct
-import tempfile
 import unittest
 
 HERE = Path(__file__).resolve().parents[1]
@@ -30,40 +29,18 @@ class KernelMetadataTests(unittest.TestCase):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 builder.kernel_image_sizes(data)
 
-    def test_xz_choice_gate_preserves_both_decoder_capabilities(self):
-        good = '\n'.join('CONFIG_' + key + '=y' for key in
-                         ('INITRAMFS_COMPRESSION_XZ', 'RD_XZ', 'RD_GZIP', 'DECOMPRESS_XZ', 'XZ_DEC')) + '\n'
-        builder.verify_initramfs_compression(good)
-        for symbol in ('INITRAMFS_COMPRESSION_XZ', 'RD_XZ', 'RD_GZIP', 'DECOMPRESS_XZ', 'XZ_DEC'):
-            with self.subTest(symbol=symbol), self.assertRaises(ValueError):
-                builder.verify_initramfs_compression(good.replace('CONFIG_' + symbol + '=y', '# CONFIG_' + symbol + ' is not set'))
-        for other in ('GZIP', 'BZIP2', 'LZMA', 'LZO', 'LZ4', 'ZSTD', 'NONE'):
-            with self.subTest(other=other), self.assertRaises(ValueError):
-                builder.verify_initramfs_compression(good + 'CONFIG_INITRAMFS_COMPRESSION_' + other + '=y\n')
-
-    def test_module_and_final_configs_reject_driver_or_compression_changes(self):
-        first = 'CONFIG_INITRAMFS_SOURCE="/ram/root"\nCONFIG_INITRAMFS_COMPRESSION_XZ=y\n# CONFIG_SCSI_UFSHCD is not set\n'
-        builder.verify_same_kernel_config(first, first)
-        builder.verify_same_kernel_config(first, first.replace('/ram/root', '/other/root'))
-        for changed in (first.replace('XZ=y', 'XZ=n'), first + 'CONFIG_ATH12K=m\n',
-                        first.replace('# CONFIG_SCSI_UFSHCD is not set', 'CONFIG_SCSI_UFSHCD=y')):
+    def test_installer_uses_the_separate_xz_ramdisk_and_has_no_ufs_driver(self):
+        good = ('CONFIG_BLK_DEV_INITRD=y\nCONFIG_RD_XZ=y\nCONFIG_INITRAMFS_SOURCE=""\n'
+                f'CONFIG_CMDLINE_FORCE=y\nCONFIG_CMDLINE="{builder.CMDLINE}"\n')
+        builder.verify_installer_config(good)
+        for changed in (good.replace('RD_XZ=y', 'RD_XZ=n'),
+                        good.replace('CONFIG_INITRAMFS_SOURCE=""', 'CONFIG_INITRAMFS_SOURCE="/other/root"'),
+                        good.replace('CMDLINE_FORCE=y', 'CMDLINE_FORCE=n'),
+                        good + 'CONFIG_INITRAMFS_FORCE=y\n',
+                        good + 'CONFIG_SCSI_UFSHCD=y\n',
+                        good + 'CONFIG_SCSI_UFS_QCOM=m\n'):
             with self.subTest(changed=changed), self.assertRaises(ValueError):
-                builder.verify_same_kernel_config(first, changed)
-
-    def test_final_rebuild_invalidates_both_generated_archives_only(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            source = Path(temporary)
-            usr = source / 'usr'
-            usr.mkdir()
-            for name in ('initramfs_data.cpio', 'initramfs_inc_data', '.initramfs_data.cpio.d',
-                         'gen_init_cpio', 'Makefile'):
-                (usr / name).write_bytes(b'keep unless generated archive')
-            builder.refresh_initramfs(source)
-            for name in ('initramfs_data.cpio', 'initramfs_inc_data'):
-                self.assertFalse((usr / name).exists())
-            for name in ('.initramfs_data.cpio.d', 'gen_init_cpio', 'Makefile'):
-                self.assertEqual((usr / name).read_bytes(), b'keep unless generated archive')
-            builder.refresh_initramfs(source)  # Fresh/absent generated files are supported.
+                builder.verify_installer_config(changed)
 
 
 if __name__ == '__main__':
