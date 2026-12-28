@@ -20,7 +20,9 @@
 
 `920fa30` 实机通过初始 `L2`、`L4` 和两项 `L5` 哈希检查。在 `L6` 加入固定主线 DTB 后，EFI 描述符 42 与 DTB 的 `rmtfs-region@ccd00000`（`0xCCD00000..0xCCF80000`）重叠。桥接构建现保留这段 2.5 MiB 区域，供主线 DTB 的 RMTFS 节点使用。
 
-`4b85d84` 实机通过 `L6 DTB reservations / configuration table`，随后标准 `LoadImage` 在 `L7` 返回 `EFI_ACCESS_DENIED`（`0x800000000000000F`）。启动器在 `StartImage` 之前停止，`L10` 日志显示已恢复 FDT。固定输入的 AArch64 PE 镜像证书表为空。本次结果确认了平台拒绝加载，触发的具体授权规则仍待确认。[构建 52226976684](https://github.com/wuxl89757-del/xiaomipad-6spro-macos/actions/runs/52226976684) · [UEFI LoadImage 状态](https://uefi.org/sites/default/files/resources/UEFI_Spec_2_10_Aug29.pdf#page=277)
+`4b85d84` 实机通过 `L6 DTB reservations / configuration table`，随后标准 `LoadImage` 在 `L7` 返回 `EFI_ACCESS_DENIED`（`0x800000000000000F`）。启动器在 `StartImage` 之前停止，`L10` 日志显示已恢复 FDT。固定输入的 AArch64 PE 镜像证书表为空。[构建 52226976684](https://github.com/wuxl89757-del/xiaomipad-6spro-macos/actions/runs/52226976684) · [UEFI LoadImage 状态](https://uefi.org/sites/default/files/resources/UEFI_Spec_2_10_Aug29.pdf#page=277)
+
+实际构建包含 SecurityStub 和 `RuntimeDxe`，变量接口仍使用固定 Mu 的占位实现。`GetVariable` 返回 `EFI_NOT_AVAILABLE_YET`，验证器因此读取不到运行时信任库 `db` 和撤销库 `dbx`。构建配置中的默认密钥 PCD 需要变量服务才能发布为运行时数据库。签名实机测试的前置条件是可读的受信任数据库，以及由其认可的签名方签发的 EFI 镜像。[Mu 运行时服务表](https://github.com/microsoft/mu_basecore/blob/cfb93724a06ff86ff5ba971413368a7809ee42a5/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c#L145) · [UEFI 镜像验证](https://uefi.org/specs/UEFI/2.11/32_Secure_Boot_and_Driver_Signing.html#uefi-image-validation)
 
 ## 固定输入与构建
 

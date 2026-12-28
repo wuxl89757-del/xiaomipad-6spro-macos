@@ -91,9 +91,15 @@ The `4b85d84` test passed the map and DTB reservation checks. Standard
 `LoadImage` returned `EFI_ACCESS_DENIED` at L7. The pinned Mu DXE core
 propagates this status from image authentication with an empty image handle.
 The fixed AArch64 EFI Image has a zero PE certificate table address and size.
-The test identifies the authorization stop. The specific trust decision
-requires platform authentication evidence. The L10 log reported FDT
-restoration. [Pinned Mu image authentication](https://github.com/microsoft/mu_basecore/blob/cfb93724a06ff86ff5ba971413368a7809ee42a5/MdeModulePkg/Core/Dxe/Image/Image.c#L1309)
+The L10 log reported FDT restoration. [Pinned Mu image authentication](https://github.com/microsoft/mu_basecore/blob/cfb93724a06ff86ff5ba971413368a7809ee42a5/MdeModulePkg/Core/Dxe/Image/Image.c#L1309)
+
+The compiled DXE inventory contains SecurityStub and its verifier without a
+variable services provider. Mu initializes `GetVariable` to a stub returning
+`EFI_NOT_AVAILABLE_YET`. This leaves `db` and `dbx` unavailable to the
+verifier, even though the board configuration defines default key PCDs.
+The verifier reads the runtime databases for both signed and unsigned
+images. A signed retest requires a working authorized database and a matching
+EFI signing identity. [Mu runtime services](https://github.com/microsoft/mu_basecore/blob/cfb93724a06ff86ff5ba971413368a7809ee42a5/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c#L145) · [UEFI image validation](https://uefi.org/specs/UEFI/2.11/32_Secure_Boot_and_Driver_Signing.html#uefi-image-validation)
 
 On a returned attempt, the shared handoff controller unloads any child,
 restores the previous DTB table/CRC and frees its DTB pages only after safe
