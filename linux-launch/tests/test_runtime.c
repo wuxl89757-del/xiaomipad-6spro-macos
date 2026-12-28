@@ -87,6 +87,29 @@ static void map_tests(void) {
   assert(!sheng_check_map(&e,&live,&linux_dt,map,1,&error));
 }
 
+static void fd_handoff_map_tests(void) {
+  reset();
+  live.Reserved[0]=(SHENG_RANGE){0xa7000000,0xa7400000};
+  e.Header.PreparedCount=3;
+  e.Header.TotalBytes=SHENG_MEMORY_HEADER_BYTES+e.Header.PreparedCount*SHENG_MEMORY_REGION_BYTES;
+  e.Regions[0]=(SHENG_MEMORY_REGION){0xa7000000,0x100000,0,4,0,1,0};
+  e.Regions[1]=(SHENG_MEMORY_REGION){0xa7100000,0x300000,0,4,0,1,0};
+  e.Regions[2]=(SHENG_MEMORY_REGION){0xa7400000,0x200000,0,4,0,1,0};
+  map[0]=(SHENG_EFI_REGION){0xa7000000,0x400000,8,4};
+  map[1]=(SHENG_EFI_REGION){0xa7400000,0x200000,8,4};
+  assert(!sheng_check_map(&e,&live,&linux_dt,map,2,&error));
+  assert(error.Code==ShengPolicyReservation && error.Index==0);
+  assert(error.Base==0xa7000000 && error.End==0xa7400000);
+  for(UINTN i=0;i<2;i++) {
+    e.Regions[i].ResourceType=5;
+    e.Regions[i].MemoryType=0;
+  }
+  map[0].Type=0;
+  assert(sheng_check_map(&e,&live,&linux_dt,map,2,&error));
+  map[0].Type=4;
+  assert(!sheng_check_map(&e,&live,&linux_dt,map,2,&error));
+}
+
 /* Build an actual flattened tree in bounded storage, not a second parser. */
 static UINT8 fdt[4096], strings[512];
 static UINTN at, st;
@@ -474,6 +497,7 @@ static void interfaces_tests(void) {
 int main(int argc,char **argv){
   evidence_tests();
   map_tests();
+  fd_handoff_map_tests();
   fdt_tests();
   fdt_live_request_tests();
   fdt_live_metadata_tests();

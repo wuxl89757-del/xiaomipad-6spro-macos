@@ -46,6 +46,17 @@ class BridgeStagingTests(unittest.TestCase):
         for name in ('ShengPickerPreview','ShengTouch','ShengKeyInputDxe','PartitionDxe','BdsDxe','VariableRuntimeDxe','DarwinBoot'):
             self.assertNotIn(name,(board/'sheng.fdf').read_text())
 
+    def test_fd_handoff_is_reserved_with_existing_mmu_mapping(self):
+        self.stage()
+        memory=(self.uefi/'Platforms/Xiaomi/shengPkg/Library/MemoryMapLib/MemoryMapLib.c').read_text()
+        names=('{"FD Reserved",','{"UEFI FD",','{"UEFI FD Reserved",')
+        rows=[line.strip() for line in memory.splitlines() if line.lstrip().startswith(names)]
+        self.assertEqual(rows,[
+            '{"FD Reserved", 0xA7000000, 0x00100000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},',
+            '{"UEFI FD", 0xA7100000, 0x00300000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},',
+            '{"UEFI FD Reserved", 0xA7400000, 0x00200000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},',
+        ])
+
     def test_source_drift_rejects_before_any_checkout_mutation(self):
         path=self.uefi/'Silicon/Silicium/SiliciumPkg/Sec/Sec.c';path.write_text(path.read_text()+'\n// drift\n')
         board=self.uefi/'Platforms/Xiaomi/shengPkg/sheng.dsc';before=board.read_bytes()

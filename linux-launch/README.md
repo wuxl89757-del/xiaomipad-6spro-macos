@@ -14,6 +14,8 @@
 
 `1ed1705` 实机重测读过了 `0x1880`，在更靠后的 `0x91280` 处返回 `L1 live FDT parser code=3 idx=3 a=91280 b=8`。实时设备树的内存属性检查现限于根节点、内存节点、`/reserved-memory` 及其直接子节点。其余节点仍检查 FDT 结构、属性边界和名称索引。下一轮日志会给出失败属性或结构检查的名称。
 
+`79ec6af` 实机重测通过了 L1 的前置检查，随后显示 `L2 map conflict 6 0xA7000000..0xA7400000: No mapping`。这 4 MiB 位于 ABL 的保留范围，却被原桥接 profile 声明为可回收的 Boot Services 数据。桥接构建现将 ABL 交接区和 UEFI FD 发布为 EFI 保留内存，并保留固件所需的地址和缓存映射。DXE 继续按实时保留区核对实际的 EFI 内存图。
+
 ## 固定输入与构建
 
 [input-lock.json](input-lock.json) 同时锁定原始产物的仓库、源码、run、artifact ID、ZIP 字节数和 SHA256，以及原始 EFI Image、配套 DTB、配置和源码清单哈希。工具只读取该产物已有的内嵌 root/modules/firmware，不重建或替换它们。缺失或过期输入会停止，不会选“最新”产物或其他内核。

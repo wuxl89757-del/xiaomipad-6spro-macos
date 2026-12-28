@@ -172,6 +172,12 @@ ShengPublishLiveMemoryEvidence (VOID)
 
 def patch_memory(text):
     text=replace(text,'#include "ShengMemoryMap.h"\n','#include "ShengMemoryMap.h"\n#include "ShengLinuxMemoryEvidence.h"\n','memory wire header')
+    text=replace(text,'''  {"FD Reserved", 0xA7000000, 0x00100000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
+  {"UEFI FD", 0xA7100000, 0x00300000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
+''','''  // Keep the ABL handoff and UEFI FD mapped while reserving their pages in the EFI memory map.
+  {"FD Reserved", 0xA7000000, 0x00100000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"UEFI FD", 0xA7100000, 0x00300000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+''','ABL handoff and firmware reservations')
     text=replace(text,'STATIC UINTN mPreparedCount;','STATIC UINTN mPreparedCount;\nSTATIC BOOLEAN mShengPackedMailbox, mShengConsumed;\nSTATIC SHENG_MEMORY_HEADER mShengEvidence;','memory state')
     text=replace(text,'  mPreparedCount = 0;\n','  mPreparedCount = 0;\n  mShengPackedMailbox = FALSE;\n  mShengConsumed = FALSE;\n  ZeroMem (&mShengEvidence, sizeof (mShengEvidence));\n','prepare reset')
     old='    Range->Base = Mailbox[1];\n    Range->End = Mailbox[1] + Mailbox[2];\n    return Range->Base < Range->End && Range->End <= MAX_UINT64 - SHENG_PAGE_MASK;'

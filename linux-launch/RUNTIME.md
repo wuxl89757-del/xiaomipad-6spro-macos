@@ -61,6 +61,14 @@ structural token, string and length checks. L1 includes a failed property's
 name or structural check when available. The pinned mainline parser still
 checks its original property semantics.
 
+The `79ec6af` retest completed the L1 evidence and live FDT checks. The L2
+memory map check found that EFI exposed the live reserved range
+`0xA7000000..0xA7400000` as write-back Boot Services data. The bridge profile
+now publishes the 1 MiB handoff area and 3 MiB UEFI FD as reserved resources,
+with their original addresses and write-back MMU mappings. Mu's GCD maps
+these resource HOBs to `EfiReservedMemoryType` in `GetMemoryMap`. The native
+model reproduces the observed overlap and accepts the reserved descriptors.
+
 On a returned attempt, the shared handoff controller unloads any child,
 restores the previous DTB table/CRC and frees its DTB pages only after safe
 unload/restoration. Failed cleanup retains owned pages. The terminal DXE stays
