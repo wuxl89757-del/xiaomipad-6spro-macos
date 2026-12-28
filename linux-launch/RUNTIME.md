@@ -40,6 +40,12 @@ stop. First failure stage/status are retained separately in diagnostics. Image
 authentication uses the unchanged inherited SecurityStub/verification policy;
 rejection has no alternate loading path.
 
+The first sheng 16 GB retest of `2f67478` reached L0 and the RAM disk driver's
+Block I/O registration. The launcher stopped at L1 with `Compromised Data`.
+The updated L1 output shows HOB count and size, the exact unmapped input, the
+live FDT parser's policy code and index, the DXE and SEC FDT counts, or the
+mailbox span. EFI memory map failures report L2 with the failing operation.
+
 On a returned attempt, the shared handoff controller unloads any child,
 restores the previous DTB table/CRC and frees its DTB pages only after safe
 unload/restoration. Failed cleanup retains owned pages. The terminal DXE stays

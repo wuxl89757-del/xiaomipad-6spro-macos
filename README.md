@@ -7,7 +7,7 @@
 已验证的按键基线为源码 `80b9914` / CI run `52108030699`：用户确认中英界面显示和音量/电源按键操作成功。
 首版 GPIO 触控镜像 `ee9fd37` 已通过主机/C/AArch64 CI，但用户实机观察为 `Touch Failed 4/0 (-110)`，触控未工作，按键正常。
 严格 GENI SE-DMA 与重绘版 `d064537` 已通过 [CI run 52116386269](https://github.com/wuxl89757-del/xiaomipad-6spro-macos/actions/runs/52116386269)；用户实机确认“触摸可用，画面稳定”，并确认音量/电源按键正常。这项结果限于临时菜单预览，尚未完成 Android/macOS 系统启动测试。
-联网属于另一个 RAM Linux 诊断环境；本 UEFI 构建不包含 Wi-Fi、网络下载或系统安装功能。
+联网属于独立的 [RAM Linux 诊断环境](installer-diag/README.md)。直接启动该诊断镜像时，ABL 曾返回 `Load Error`。随后加入的 [EFI Linux 诊断桥](linux-launch/README.md) 已在 sheng 16 GB 上运行到 UEFI 控制台，启动器在 `L1` 的内存证据检查处停止。
 
 固件使用 sheng 的内存保留、CPU/GIC、ABL 帧缓冲交接和 SPMI 按键代码。
 独立构建配置只保留 SEC、DXE Core、PCD、RuntimeDxe、CpuDxe、ArmGicDxe、时钟、DevicePath、SimpleFb、按键输入和最后运行的预览驱动。

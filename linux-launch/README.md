@@ -2,7 +2,13 @@
 
 这是独立的、自动启动固定 RAM Linux 诊断镜像的候选构建。它复用已验证的 Linux 输入和曾成功显示菜单的 UEFI v4 外层，不重新编译 Linux，也不初始化现有菜单、Novatek、GENI/DMA 或输入轮询。
 
-原始 Linux 源码 `5732bcc` / Actions run `52124476317` / artifact `17983087764` 的直接 v0 临时启动曾被 ABL 以 `Load Error` 拒绝。本桥尚需独立 CI、产物审查和实机验证，不能把输入检查或 `StartImage` 调用当作 Linux 启动成功。运行时契约与停止条件见 [RUNTIME.md](RUNTIME.md)。
+原始 Linux 诊断镜像的直接 v0 临时启动曾被 ABL 以 `Load Error` 拒绝。固定输入是源码 `5732bcc` 的 `sheng-ram-diag-16gb-candidate`，artifact `17983087764`。[原始诊断构建](https://github.com/wuxl89757-del/xiaomipad-6spro-macos/actions/runs/52124476317)
+
+桥接提交 `2f67478` 已通过 AArch64 构建。产物 `17986309090` 的 ZIP、文件清单、镜像 SHA256、v4 封装、嵌入 FD、固定 Linux 输入和 SecurityStub 的实际 PCD 依赖均已核对。[桥接构建](https://github.com/wuxl89757-del/xiaomipad-6spro-macos/actions/runs/52136909946)
+
+`2f67478` 的 `sheng-efi-linux-bridge-16gb.img` 为 66,813,952 字节，SHA256 为 `3b7bc977f1685a5146261cb6e6e5ace242c78c8da3e7efc921e489cd4eefa037`。sheng 16 GB 重测照片显示 `L0 Success`，RAM 盘驱动注册了 Block I/O，随后启动器在 `L1 Compromised Data (SEC live evidence / x0 / map)` 停止。照片中的原始设备树地址是 `0xB5E4A000`，长度为 921,228 字节。整卷哈希校验、Linux EFI 镜像加载和 Linux 入口仍待验证。
+
+当前诊断版会在 `L1` 分别显示 SEC 证据 HOB、x0 HOB、MMU 覆盖、实时设备树和 mailbox 的失败原因。EFI 内存图错误在 `L2` 显示。[运行时检查点](RUNTIME.md)
 
 ## 固定输入与构建
 
@@ -17,7 +23,7 @@ python3 linux-launch/tests/run_host_tests.py --require-compiler
 bash linux-launch/tools/build-linux-bridge.sh
 ```
 
-默认中间目录为 `.build/linux-bridge`，必须全新且路径没有空格。缓存为 `.build/bridge-artifact-cache/<完整 ZIP SHA>/artifact.zip`。可用 `BRIDGE_WORK` / `BRIDGE_CACHE` 指定其他隔离目录。工具不会删除旧构建目录，也不会执行设备命令、发布 Release 或写入内部磁盘。
+默认中间目录为 `.build/linux-bridge`，必须全新且路径没有空格。缓存为 `.build/bridge-artifact-cache/<完整 ZIP SHA>/artifact.zip`。固定输入 artifact `17983087764` 的 GitHub 保留期截至 2027-01-03 15:10 UTC。到期后，可用 `BRIDGE_CACHE` 指向存有同一 ZIP 的缓存继续构建。可用 `BRIDGE_WORK` 指定隔离的构建目录。构建脚本独立于平板上的临时启动测试。
 
 ## 产物与检查
 

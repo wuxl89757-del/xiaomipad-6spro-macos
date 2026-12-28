@@ -185,8 +185,8 @@ EFI_STATUS ShengLinuxLaunch(EFI_HANDLE parent,CONST SHENG_LINUX_ARTIFACT *artifa
   return s;
   }
   s=ShengLinuxMemoryStart(c);
-  ShengLinuxNote(c,1,s,L"SEC live evidence / x0 / map");
   if(EFI_ERROR(s))return s;
+  ShengLinuxNote(c,1,EFI_SUCCESS,L"SEC live evidence / x0 / map");
   s=ShengLinuxVolume(c);
   ShengLinuxNote(c,4,s,L"owned read-only RAM / packed + FAT SHA256");
   if(EFI_ERROR(s))return s;

@@ -2,7 +2,7 @@
 
 This is a separate Linux diagnostic for the Xiaomi Pad 6S Pro (sheng), targeting the owner's 16 GB SKU. It provides the donor's Linux fbdev/evdev LVGL architecture, a bilingual Simplified Chinese default UI, touch direction and four-corner checks, Wi-Fi scan/join, DHCP, DNS and a bounded certificate-verified HTTPS probe. It reports live Linux MemTotal and online CPUs; it does not impose an 8 GB memory limit or equate the SKU's advertised capacity with usable RAM.
 
-The source is prepared and host safety tests run. **Native ARM build, temporary boot, display, touch, USB and Wi-Fi remain unverified until their respective build/hardware results exist.** An image produced by CI is named `candidate`, not a tested installer.
+The native ARM64 workflow built the `5732bcc` candidate, including the host safety and headless LVGL checks. ABL returned `Load Error` during the direct v0 boot attempt. The [EFI Linux bridge](../linux-launch/README.md) carries the same fixed Linux payload into the next sheng 16 GB hardware test. Display, touch, USB and Wi-Fi still need Linux hardware evidence. [Diagnostic build 52124476317](https://github.com/wuxl89757-del/xiaomipad-6spro-macos/actions/runs/52124476317)
 
 ## Build
 
@@ -85,10 +85,10 @@ Existing `join` and `probe` request schemas remain accepted. A session proxy can
 
 The fixed probe child receives only a normalized proxy through capped 512-byte stdin JSON, never shell interpolation, command-line arguments or exported logs. Explicit proxy routing is honored even if ambient `NO_PROXY` exists. A proxy can resolve the origin name, so proxy-mediated HTTPS does not require a separate successful local lookup of `example.com`; its success is labelled **origin DNS by proxy**, not proof of local origin DNS. A proxy hostname itself still needs local resolution; an IP proxy endpoint avoids that requirement. The 12-second total child deadline, origin CA/hostname validation, fixed HTTPS endpoint, redirect refusal and 64 KiB RAM body limit remain in force.
 
-CI runs the actual native headless LVGL pointer/keyboard tests before kernel compilation, including typing distinct password/proxy text, focus switching, slash/colon/digits, backspace, clear, masking, local protocol output and GUI-process restart restoration. It captures three lossless 3048×2032 PNGs and labelled synthetic-fixture metadata. These are public synthetic CI inputs, not device measurements or runtime credentials. The new interaction/render tests and physical proxy/keyboard behavior remain unverified until the corresponding CI/device results exist.
+CI runs the native headless LVGL pointer and keyboard tests before kernel compilation. They cover typing distinct password and proxy text, focus switching, slash, colon and digits, Backspace, Clear, masking, local protocol output and restoring drafts after a GUI restart. The `5732bcc` artifact includes three lossless 3048×2032 PNGs and labelled synthetic fixture metadata. Physical proxy and keyboard behavior still need a device test.
 
 ## Evidence still required
 
-CI must first finish the native ARM kernel/modules build, package ELF/interpreter checks, Python imports, minimal BusyBox checks, native LVGL headless action test and image roundtrip/size checks. Then the owner-controlled hardware session must establish temporary ABL boot, actual memory/CPU report, absence of writable internal UFS, DRM fbdev/backlight, correct Novatek input transform/four corners, USB Type-C/ACM enumeration and control, matching live WCN7850 QMI/BDF selection, association, DHCP, DNS and verified HTTPS. The pinned board file is never replaced with an older/unknown BDF.
+Hardware tests must establish Linux entry, actual memory and CPU reports, absence of writable internal UFS, DRM fbdev and backlight, correct Novatek touch transform at all four corners, USB Type-C/ACM enumeration and control, matching live WCN7850 QMI and pinned board data selection, association, DHCP, DNS and verified HTTPS.
 
 This stage has no installation actions. Connecting it to a real installer or partition-writing workflow is later work outside this diagnostic.
