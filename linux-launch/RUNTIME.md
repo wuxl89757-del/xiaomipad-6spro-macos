@@ -4,7 +4,8 @@ This separate profile automatically attempts the exact pinned RAM diagnostic
 through standard UEFI `LoadImage` / `StartImage`. It does not build or enter the
 picker, initialize Novatek/SPI/DMA, create timers, discover storage/configuration,
 write EFI variables or supply an external initrd. Build/profile instructions are
-in README.md. This candidate has not been qualified on hardware.
+in README.md. The sheng 16 GB test passed L6 and stopped on the inherited
+L7 image verification policy.
 
 The only descriptor is the build-generated `mShengLinuxArtifact`, typed by
 ShengLinuxArtifact.h. Fixed paths are `\boot\Image` and `\boot\sheng.dtb`;
@@ -85,6 +86,14 @@ L6, the map check flagged EFI descriptor 42 for overlap with the fixed RMTFS
 range. The bridge now keeps the original RMTFS memory descriptor reserved
 before constructing the EFI map. The L6 overlap check still runs on the actual
 map after loading the DTB.
+
+The `4b85d84` test passed the map and DTB reservation checks. Standard
+`LoadImage` returned `EFI_ACCESS_DENIED` at L7. The pinned Mu DXE core
+propagates this status from image authentication with an empty image handle.
+The fixed AArch64 EFI Image has a zero PE certificate table address and size.
+The test identifies the authorization stop. The specific trust decision
+requires platform authentication evidence. The L10 log reported FDT
+restoration. [Pinned Mu image authentication](https://github.com/microsoft/mu_basecore/blob/cfb93724a06ff86ff5ba971413368a7809ee42a5/MdeModulePkg/Core/Dxe/Image/Image.c#L1309)
 
 On a returned attempt, the shared handoff controller unloads any child,
 restores the previous DTB table/CRC and frees its DTB pages only after safe

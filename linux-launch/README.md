@@ -20,6 +20,8 @@
 
 `920fa30` 实机通过初始 `L2`、`L4` 和两项 `L5` 哈希检查。在 `L6` 加入固定主线 DTB 后，EFI 描述符 42 与 DTB 的 `rmtfs-region@ccd00000`（`0xCCD00000..0xCCF80000`）重叠。桥接构建现保留这段 2.5 MiB 区域，供主线 DTB 的 RMTFS 节点使用。
 
+`4b85d84` 实机通过 `L6 DTB reservations / configuration table`，随后标准 `LoadImage` 在 `L7` 返回 `EFI_ACCESS_DENIED`（`0x800000000000000F`）。启动器在 `StartImage` 之前停止，`L10` 日志显示已恢复 FDT。固定输入的 AArch64 PE 镜像证书表为空。本次结果确认了平台拒绝加载，触发的具体授权规则仍待确认。[构建 52226976684](https://github.com/wuxl89757-del/xiaomipad-6spro-macos/actions/runs/52226976684) · [UEFI LoadImage 状态](https://uefi.org/sites/default/files/resources/UEFI_Spec_2_10_Aug29.pdf#page=277)
+
 ## 固定输入与构建
 
 [input-lock.json](input-lock.json) 同时锁定原始产物的仓库、源码、run、artifact ID、ZIP 字节数和 SHA256，以及原始 EFI Image、配套 DTB、配置和源码清单哈希。工具只读取该产物已有的内嵌 root/modules/firmware，不重建或替换它们。缺失或过期输入会停止，不会选“最新”产物或其他内核。
