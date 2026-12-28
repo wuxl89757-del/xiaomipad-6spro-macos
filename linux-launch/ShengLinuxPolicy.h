@@ -14,7 +14,11 @@ typedef struct {
   UINT32 TotalBytes;
 } SHENG_FDT_RANGES;
 typedef struct { UINT64 Base, Length, Attributes; UINT32 Type; } SHENG_EFI_REGION;
-typedef struct { UINT32 Code, Index; UINT64 Base, End; } SHENG_POLICY_ERROR;
+typedef struct {
+  UINT32 Code, Index;
+  UINT64 Base, End;
+  const char *Detail;
+} SHENG_POLICY_ERROR;
 enum { ShengPolicyOk, ShengPolicyBounds, ShengPolicyEvidence, ShengPolicyFdt,
        ShengPolicyCount, ShengPolicyBank, ShengPolicyReservation, ShengPolicyMap,
        ShengPolicyArtifact, ShengPolicyDevicePath, ShengPolicyTable };

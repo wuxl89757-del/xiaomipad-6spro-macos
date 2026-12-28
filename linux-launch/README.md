@@ -12,6 +12,8 @@
 
 `c0cf87b` 的实机日志给出 `L1 live FDT parser code=6 idx=2 a=1880 b=0`，定位到 ABL 设备树 `/reserved-memory` 下一个只有 `size` 的节点。DXE 现按与 SEC 一致的方式处理合法的动态分配请求。固定 `reg` 区间和 FDT 预留表仍参与 EFI 内存图核对，预置 Linux DTB 仍只接受原有的 `linux,cma` 动态节点。[Devicetree 规范](https://devicetree-specification.readthedocs.io/en/latest/chapter3-devicenodes.html#reserved-memory-node)
 
+`1ed1705` 实机重测读过了 `0x1880`，在更靠后的 `0x91280` 处返回 `L1 live FDT parser code=3 idx=3 a=91280 b=8`。实时设备树的内存属性检查现限于根节点、内存节点、`/reserved-memory` 及其直接子节点。其余节点仍检查 FDT 结构、属性边界和名称索引。下一轮日志会给出失败属性或结构检查的名称。
+
 ## 固定输入与构建
 
 [input-lock.json](input-lock.json) 同时锁定原始产物的仓库、源码、run、artifact ID、ZIP 字节数和 SHA256，以及原始 EFI Image、配套 DTB、配置和源码清单哈希。工具只读取该产物已有的内嵌 root/modules/firmware，不重建或替换它们。缺失或过期输入会停止，不会选“最新”产物或其他内核。

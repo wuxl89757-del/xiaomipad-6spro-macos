@@ -21,7 +21,13 @@ static int bad(SHENG_POLICY_ERROR *e,UINT32 code,UINT32 index,UINT64 base,UINT64
   e->Index=index;
   e->Base=base;
   e->End=end;
+  e->Detail=0;
   }return 0;
+}
+static int bad_fdt(SHENG_POLICY_ERROR *error, UINT32 depth, UINT64 offset, UINT64 value, const char *detail) {
+  bad(error, ShengPolicyFdt, depth, offset, value);
+  if(error)error->Detail=detail;
+  return 0;
 }
 static int extent(UINT64 b,UINT64 n,SHENG_RANGE *r) { if(!n||n>SHENG_U64_MAX-b)return 0;
 r->Base=b;
@@ -169,7 +175,7 @@ int sheng_parse_fdt(const void *data,UINTN bytes,int live,SHENG_FDT_RANGES *out,
       else {if(root++||p[start])return bad(error,ShengPolicyFdt,0,start,at);
       }
       d->ReservedRoot=depth==1&&ascii(d->Name,d->NameBytes,"reserved-memory");
-      d->ReservedChild=depth>=2&&(stack[depth-1].ReservedRoot||stack[depth-1].ReservedChild);
+      d->ReservedChild=depth>=2&&(stack[depth-1].ReservedRoot||(!live&&stack[depth-1].ReservedChild));
       d->Memory=depth==1&&(ascii(d->Name,d->NameBytes,"memory")||
         (d->NameBytes>7&&same(d->Name,"memory@",7)));
       depth++;
@@ -177,27 +183,34 @@ int sheng_parse_fdt(const void *data,UINTN bytes,int live,SHENG_FDT_RANGES *out,
       if(at>off+sz)return bad(error,ShengPolicyFdt,0,at,0);
     } else if(token==3) {
       const UINT8 *name,*value;
-      if(!depth||ended||off+sz-at<8)return bad(error,ShengPolicyFdt,0,at,0);
+      UINT32 value_offset;
+      if(!depth||ended||off+sz-at<8)return bad_fdt(error,depth,at,0,"property header");
       d=&stack[depth-1];
-      if(d->Children)return bad(error,ShengPolicyFdt,depth,at,0);
+      if(d->Children)return bad_fdt(error,depth,at,0,"property after child");
       n=be32(p+at);
       nameoff=be32(p+at+4);
-      at+=8;
-      if(n>off+sz-at||nameoff>=stringsz)return bad(error,ShengPolicyFdt,0,at,n);
+      value_offset=at+8;
+      if(n>off+sz-value_offset)return bad_fdt(error,depth,value_offset,n,"property value bounds");
+      if(nameoff>=stringsz)return bad_fdt(error,depth,value_offset,nameoff,"property name offset");
       name=p+strings+nameoff;
-      value=p+at;
+      value=p+value_offset;
       for(i=nameoff;i<stringsz&&p[strings+i];i++){}
-      if(i==stringsz)return bad(error,ShengPolicyFdt,0,nameoff,stringsz);
+      if(i==stringsz)return bad_fdt(error,depth,nameoff,stringsz,"property name terminator");
+      at=(value_offset+n+3)&~3U;
+      if(at>off+sz)return bad_fdt(error,depth,value_offset,n,"property padding");
+      /* Live FDT supplies the same memory nodes consumed by SEC. The
+       * rest of the live tree only needs structurally valid tokens. */
+      if(live&&depth!=1&&!d->Memory&&!d->ReservedRoot&&!d->ReservedChild)continue;
       if(ascii(name,stringsz-nameoff,"status")) {
         if(ascii(value,n,"disabled"))d->Enabled=0;
-        else if(!ascii(value,n,"okay")&&!ascii(value,n,"ok"))return bad(error,ShengPolicyFdt,depth,at,n);
-      } else if(ascii(name,stringsz-nameoff,"#address-cells")) {if(n!=4)return bad(error,ShengPolicyFdt,depth,at,n);
+        else if(!ascii(value,n,"okay")&&!ascii(value,n,"ok"))return bad_fdt(error,depth,value_offset,n,"status");
+      } else if(ascii(name,stringsz-nameoff,"#address-cells")) {if(n!=4)return bad_fdt(error,depth,value_offset,n,"#address-cells");
       d->AddressCells=be32(value);
       }
-      else if(ascii(name,stringsz-nameoff,"#size-cells")) {if(n!=4)return bad(error,ShengPolicyFdt,depth,at,n);
+      else if(ascii(name,stringsz-nameoff,"#size-cells")) {if(n!=4)return bad_fdt(error,depth,value_offset,n,"#size-cells");
       d->SizeCells=be32(value);
       }
-      else if(ascii(name,stringsz-nameoff,"reg")) {if(d->Reg)return bad(error,ShengPolicyFdt,depth,at,n);
+      else if(ascii(name,stringsz-nameoff,"reg")) {if(d->Reg)return bad_fdt(error,depth,value_offset,n,"duplicate reg");
       d->Reg=value;
       d->RegBytes=n;
       }
@@ -207,27 +220,25 @@ int sheng_parse_fdt(const void *data,UINTN bytes,int live,SHENG_FDT_RANGES *out,
       else if(ascii(name,stringsz-nameoff,"compatible")) {d->Compatible=value;
       d->CompatibleBytes=n;
       }
-      else if(ascii(name,stringsz-nameoff,"reusable")) {if(n)return bad(error,ShengPolicyFdt,depth,at,n);
+      else if(ascii(name,stringsz-nameoff,"reusable")) {if(n)return bad_fdt(error,depth,value_offset,n,"reusable");
       d->Reusable=1;
       }
-      else if(ascii(name,stringsz-nameoff,"no-map")) {if(n)return bad(error,ShengPolicyFdt,depth,at,n);
+      else if(ascii(name,stringsz-nameoff,"no-map")) {if(n)return bad_fdt(error,depth,value_offset,n,"no-map");
       d->NoMap=1;
       }
-      at=(at+n+3)&~3U;
-      if(at>off+sz)return bad(error,ShengPolicyFdt,0,at,0);
     } else if(token==2) {
       NODE *parent;
       if(!depth||ended)return bad(error,ShengPolicyFdt,0,at,0);
       d=&stack[--depth];
       parent=depth?&stack[depth-1]:0;
-      if(!depth&&(d->AddressCells!=2||d->SizeCells!=2))return bad(error,ShengPolicyFdt,0,at,0);
+      if(!depth&&(d->AddressCells!=2||d->SizeCells!=2))return bad_fdt(error,0,at,0,"root cells");
       if(d->ReservedRoot) {resroot++;
-      if(d->AddressCells!=2||d->SizeCells!=2)return bad(error,ShengPolicyFdt,depth,at,0);
+      if(d->AddressCells!=2||d->SizeCells!=2)return bad_fdt(error,depth,at,0,"reserved-memory cells");
       }
       if(d->Enabled&&(d->Memory||d->ReservedChild)) {
-        if(!parent||parent->AddressCells!=2||parent->SizeCells!=2)return bad(error,ShengPolicyFdt,depth,at,0);
+        if(!parent||parent->AddressCells!=2||parent->SizeCells!=2)return bad_fdt(error,depth,at,0,"range parent cells");
         if(d->Reg) {
-          if(d->RegBytes%16)return bad(error,ShengPolicyFdt,depth,at,d->RegBytes);
+          if(d->RegBytes%16)return bad_fdt(error,depth,at,d->RegBytes,"reg cells");
           for(i=0;i<d->RegBytes;i+=16) {
             UINT64 b=be64(d->Reg+i),z=be64(d->Reg+i+8);
             if(!add_range(d->Memory?out->Banks:out->Reserved,d->Memory?&out->BankCount:&out->ReservedCount,b,z))

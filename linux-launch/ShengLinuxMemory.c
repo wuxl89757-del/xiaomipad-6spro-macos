@@ -15,8 +15,9 @@ static EFI_STATUS memory_stop(SHENG_LINUX_CONTEXT *c, UINT32 checkpoint, EFI_STA
 
 static EFI_STATUS policy_stop(SHENG_LINUX_CONTEXT *c, CONST CHAR16 *message) {
   CONST SHENG_POLICY_ERROR *error = &c->Diag->Policy;
-  CHAR16 line[96];
-  UnicodeSPrint(line, sizeof line, L"%s code=%u idx=%u a=%lx b=%lx", message,
+  CHAR16 line[120];
+  UnicodeSPrint(line, sizeof line, L"%s%a%a code=%u idx=%u a=%lx b=%lx", message,
+                error->Detail ? " " : "", error->Detail ? error->Detail : "",
                 error->Code, error->Index, error->Base, error->End);
   return memory_stop(c, 1, EFI_COMPROMISED_DATA, line);
 }

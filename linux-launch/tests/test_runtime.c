@@ -122,7 +122,11 @@ enum fdt_reservation {
   LiveDynamic,
   LiveWrongSizeCells,
   LiveZeroSize,
-  LiveIncompatibleFlags
+  LiveIncompatibleFlags,
+  LiveVendorMetadata,
+  LiveVendorBadOffset,
+  LiveReservedBadStatus,
+  LiveNestedReservedMetadata
 };
 static UINTN tree(enum fdt_reservation reservation, int bad_cells) {
   UINT8 cells[4],reg[32];
@@ -159,6 +163,17 @@ static UINTN tree(enum fdt_reservation reservation, int bad_cells) {
     be64(reg+8,0x280000);
     prop("reg",reg,16);
     prop("no-map",reg,0);
+    if(reservation==LiveReservedBadStatus)prop("status","enabled",8);
+    if(reservation==LiveNestedReservedMetadata) {
+      be32(cells,1);
+      prop("#address-cells",cells,4);
+      prop("#size-cells",cells,4);
+      node("consumer@10");
+      be32(reg,0x10);
+      be32(reg+4,0x20);
+      prop("reg",reg,8);
+      word(2);
+    }
     word(2);
   }
   if(reservation==MainlineCma) {
@@ -182,6 +197,19 @@ static UINTN tree(enum fdt_reservation reservation, int bad_cells) {
     word(2);
   }
   word(2);
+  if(reservation==LiveVendorMetadata||reservation==LiveVendorBadOffset) {
+    UINTN status_token;
+    node("soc");
+    node("vendor@1000");
+    status_token=at;
+    prop("status","enabled",8);
+    if(reservation==LiveVendorBadOffset)be32(fdt+status_token+8,0xffffffffU);
+    be64(reg,2);
+    prop("#size-cells",reg,8);
+    prop("no-map",reg,8);
+    word(2);
+    word(2);
+  }
   word(2);
   word(9);
   structbytes=at-structure;
@@ -254,6 +282,22 @@ static void fdt_live_request_tests(void) {
     assert(!sheng_parse_fdt(fdt,n,1,&live,&error));
     assert(error.Code==ShengPolicyReservation);
   }
+}
+static void fdt_live_metadata_tests(void) {
+  UINTN n=tree(LiveVendorMetadata,0);
+  assert(sheng_parse_fdt(fdt,n,1,&live,&error));
+  assert(live.BankCount==2 && live.ReservedCount==2);
+  n=tree(LiveNestedReservedMetadata,0);
+  assert(sheng_parse_fdt(fdt,n,1,&live,&error));
+  assert(live.ReservedCount==2 && live.Reserved[1].Base==0xccd00000);
+  n=tree(LiveVendorBadOffset,0);
+  assert(!sheng_parse_fdt(fdt,n,1,&live,&error));
+  assert(error.Code==ShengPolicyFdt);
+  assert(error.Detail && strcmp(error.Detail,"property name offset")==0);
+  n=tree(LiveReservedBadStatus,0);
+  assert(!sheng_parse_fdt(fdt,n,1,&live,&error));
+  assert(error.Code==ShengPolicyFdt);
+  assert(error.Detail && strcmp(error.Detail,"status")==0);
 }
 static int phase,free_tree,freed_exit,loads,starts,unloads,no_child;
 static UINT64 fail_load,fail_options,fail_gate,fail_unload,fail_restore;
@@ -432,6 +476,7 @@ int main(int argc,char **argv){
   map_tests();
   fdt_tests();
   fdt_live_request_tests();
+  fdt_live_metadata_tests();
   handoff_tests();
   stream_tests();
   interfaces_tests();

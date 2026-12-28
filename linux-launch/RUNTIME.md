@@ -53,6 +53,14 @@ and offset `0x1880`. This identified a direct reserved-memory child containing
 `size` without `reg`. The native fixture covers this ABL geometry together
 with a fixed `reg` node and a reservation-table entry.
 
+The `1ed1705` retest reached offset `0x91280` and reported code 3, index 3 and
+value length 8. For the live tree, the parser interprets properties on the root,
+memory nodes, the reserved-memory node and its direct children. Peripheral
+properties and relative addresses on nested children still pass through the
+structural token, string and length checks. L1 includes a failed property's
+name or structural check when available. The pinned mainline parser still
+checks its original property semantics.
+
 On a returned attempt, the shared handoff controller unloads any child,
 restores the previous DTB table/CRC and frees its DTB pages only after safe
 unload/restoration. Failed cleanup retains owned pages. The terminal DXE stays
