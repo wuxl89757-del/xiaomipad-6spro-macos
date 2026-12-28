@@ -3,7 +3,7 @@ name: Build sheng fixed EFI Linux bridge
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'codex/sheng-l1-diagnostics']
     paths:
       - 'linux-launch/**'
       - '!linux-launch/**/*.md'
