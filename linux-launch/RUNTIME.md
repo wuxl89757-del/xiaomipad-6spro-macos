@@ -69,6 +69,15 @@ with their original addresses and write-back MMU mappings. Mu's GCD maps
 these resource HOBs to `EfiReservedMemoryType` in `GetMemoryMap`. The native
 model reproduces the observed overlap and accepts the reserved descriptors.
 
+The `79359b8` retest passed that range and stopped in L2 on bank coverage for
+the high EFI region `0x8C0000000..0xC00000000`. An EFI descriptor may span
+adjacent live FDT bank entries. The policy now requires continuous coverage
+across those entries and independently verifies the prepared SEC range.
+The native model uses the reported range and rejects a page-sized gap in
+either input, as well as an overlapping fixed reservation. L2 labels the
+input that failed and reports the EFI descriptor index and the first
+uncovered address.
+
 On a returned attempt, the shared handoff controller unloads any child,
 restores the previous DTB table/CRC and frees its DTB pages only after safe
 unload/restoration. Failed cleanup retains owned pages. The terminal DXE stays

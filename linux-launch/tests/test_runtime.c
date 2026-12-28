@@ -110,6 +110,42 @@ static void fd_handoff_map_tests(void) {
   assert(!sheng_check_map(&e,&live,&linux_dt,map,2,&error));
 }
 
+static void adjacent_bank_map_tests(void) {
+  const UINT64 high_start=0x8c0000000ULL;
+  const UINT64 split=0xa00000000ULL;
+  const UINT64 high_end=0xc00000000ULL;
+
+  reset();
+  live.Banks[1].End=e.Header.Bank1LowEnd;
+  live.Banks[2]=(SHENG_RANGE){split,high_end};
+  live.Banks[3]=(SHENG_RANGE){high_start,split};
+  e.Header.BankCount=live.BankCount=4;
+  e.Header.PreparedCount=2;
+  e.Header.TotalBytes=SHENG_MEMORY_HEADER_BYTES+e.Header.PreparedCount*SHENG_MEMORY_REGION_BYTES;
+  e.Regions[0]=(SHENG_MEMORY_REGION){high_start,split-high_start,0,7,0,1,0};
+  e.Regions[1]=(SHENG_MEMORY_REGION){split,high_end-split,0,7,0,1,0};
+  map[0]=(SHENG_EFI_REGION){high_start,high_end-high_start,8,7};
+  assert(sheng_check_map(&e,&live,&linux_dt,map,1,&error));
+
+  live.Banks[3].End-=4096;
+  assert(!sheng_check_map(&e,&live,&linux_dt,map,1,&error));
+  assert(error.Code==ShengPolicyBank);
+  assert(error.Detail && strcmp(error.Detail,"live DRAM banks")==0);
+  assert(error.Base==split-4096 && error.End==high_end);
+  live.Banks[3].End+=4096;
+
+  e.Regions[0].Length-=4096;
+  assert(!sheng_check_map(&e,&live,&linux_dt,map,1,&error));
+  assert(error.Code==ShengPolicyBank);
+  assert(error.Detail && strcmp(error.Detail,"SEC prepared RAM")==0);
+  assert(error.Base==split-4096 && error.End==high_end);
+  e.Regions[0].Length+=4096;
+
+  live.Reserved[0]=(SHENG_RANGE){split-4096,split};
+  assert(!sheng_check_map(&e,&live,&linux_dt,map,1,&error));
+  assert(error.Code==ShengPolicyReservation);
+}
+
 /* Build an actual flattened tree in bounded storage, not a second parser. */
 static UINT8 fdt[4096], strings[512];
 static UINTN at, st;
@@ -498,6 +534,7 @@ int main(int argc,char **argv){
   evidence_tests();
   map_tests();
   fd_handoff_map_tests();
+  adjacent_bank_map_tests();
   fdt_tests();
   fdt_live_request_tests();
   fdt_live_metadata_tests();

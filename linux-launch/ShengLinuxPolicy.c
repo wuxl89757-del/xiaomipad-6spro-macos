@@ -24,10 +24,13 @@ static int bad(SHENG_POLICY_ERROR *e,UINT32 code,UINT32 index,UINT64 base,UINT64
   e->Detail=0;
   }return 0;
 }
-static int bad_fdt(SHENG_POLICY_ERROR *error, UINT32 depth, UINT64 offset, UINT64 value, const char *detail) {
-  bad(error, ShengPolicyFdt, depth, offset, value);
+static int bad_detail(SHENG_POLICY_ERROR *error, UINT32 code, UINT32 index, UINT64 base, UINT64 end, const char *detail) {
+  bad(error, code, index, base, end);
   if(error)error->Detail=detail;
   return 0;
+}
+static int bad_fdt(SHENG_POLICY_ERROR *error, UINT32 depth, UINT64 offset, UINT64 value, const char *detail) {
+  return bad_detail(error, ShengPolicyFdt, depth, offset, value, detail);
 }
 static int extent(UINT64 b,UINT64 n,SHENG_RANGE *r) { if(!n||n>SHENG_U64_MAX-b)return 0;
 r->Base=b;
@@ -35,8 +38,6 @@ r->End=b+n;
 return 1;
 }
 static int overlap(SHENG_RANGE a,SHENG_RANGE b) { return a.Base<b.End&&b.Base<a.End;
-}
-static int within(SHENG_RANGE a,SHENG_RANGE b) { return a.Base>=b.Base&&a.End<=b.End;
 }
 static int ascii(const UINT8 *p,UINTN n,const char *s) { UINTN i=0;
 while(s[i]){if(i>=n||p[i]!=(UINT8)s[i])return 0;
@@ -278,11 +279,22 @@ int sheng_parse_fdt(const void *data,UINTN bytes,int live,SHENG_FDT_RANGES *out,
 int sheng_linux_usable(UINT32 type,UINT64 attributes) {
   return (attributes&8)&&(type==1||type==2||type==3||type==4||type==7||type==9||type==14);
 }
-static int bank_contains(const SHENG_FDT_RANGES *p,SHENG_RANGE r) {UINTN i;
-for(i=0;i<p->BankCount;i++)if(within(r,p->Banks[i]))return 1;
-return 0;
+static UINT64 bank_coverage_end(const SHENG_FDT_RANGES *live, SHENG_RANGE range) {
+  UINT64 cursor=range.Base;
+  /* An EFI descriptor can span adjacent live FDT bank entries. Require
+   * continuous coverage, regardless of the order of the bank entries. */
+  while(cursor<range.End) {
+    UINT64 next=cursor;
+    for(UINTN i=0;i<live->BankCount;i++) {
+      const SHENG_RANGE *bank=&live->Banks[i];
+      if(bank->Base<=cursor&&bank->End>next)next=bank->End;
+    }
+    if(next==cursor)break;
+    cursor=next;
+  }
+  return cursor;
 }
-static int source_contains(const SHENG_LIVE_MEMORY_EVIDENCE *e,SHENG_RANGE r) {
+static UINT64 source_coverage_end(const SHENG_LIVE_MEMORY_EVIDENCE *e,SHENG_RANGE r) {
   UINT64 at=r.Base;
   UINTN i;
   while(at<r.End) {
@@ -292,10 +304,10 @@ static int source_contains(const SHENG_LIVE_MEMORY_EVIDENCE *e,SHENG_RANGE r) {
       SHENG_RANGE s;
       if(d->ResourceType==0&&sheng_linux_usable(d->MemoryType,8)&&extent(d->Base,d->Length,&s)&&s.Base<=at&&s.End>end)end=s.End;
     }
-    if(end==at)return 0;
+    if(end==at)break;
     at=end;
   }
-  return 1;
+  return at;
 }
 int sheng_check_map(const SHENG_LIVE_MEMORY_EVIDENCE *e,const SHENG_FDT_RANGES *live,const SHENG_FDT_RANGES *linux_dt,
                     const SHENG_EFI_REGION *map,UINTN count,SHENG_POLICY_ERROR *error) {
@@ -313,14 +325,20 @@ int sheng_check_map(const SHENG_LIVE_MEMORY_EVIDENCE *e,const SHENG_FDT_RANGES *
   if(e->Header.PolicyFlags&1)cuts[cut_count++]=(SHENG_RANGE){0xe7cb0000,0xf3800000};
   if(!extent(e->Header.LiveFdtBase,e->Header.LiveFdtBytes,&cuts[cut_count++])||
      !extent(e->Header.PackedBase,e->Header.PackedSpanBytes,&cuts[cut_count++]))return bad(error,ShengPolicyBounds,0,0,0);
-  if(!bank_contains(live,cuts[cut_count-1])||!bank_contains(live,cuts[cut_count-2]))
-    return bad(error,ShengPolicyBank,0,e->Header.PackedBase,e->Header.LiveFdtBase);
+  for(i=cut_count-2;i<cut_count;i++) {
+    UINT64 covered=bank_coverage_end(live,cuts[i]);
+    if(covered<cuts[i].End)return bad_detail(error,ShengPolicyBank,0,covered,cuts[i].End,"boot input DRAM banks");
+  }
   for(i=0;i<count;i++) {
+    UINT64 covered;
     if(!extent(map[i].Base,map[i].Length,&r)||((map[i].Base|map[i].Length)&4095)||map[i].Type>14)return bad(error,ShengPolicyMap,(UINT32)i,map[i].Base,map[i].Length);
     for(j=0;j<i;j++) {if(!extent(map[j].Base,map[j].Length,&s)||overlap(r,s))return bad(error,ShengPolicyMap,(UINT32)i,r.Base,r.End);
     }
     if(!sheng_linux_usable(map[i].Type,map[i].Attributes))continue;
-    if(!bank_contains(live,r)||!source_contains(e,r))return bad(error,ShengPolicyBank,(UINT32)i,r.Base,r.End);
+    covered=bank_coverage_end(live,r);
+    if(covered<r.End)return bad_detail(error,ShengPolicyBank,(UINT32)i,covered,r.End,"live DRAM banks");
+    covered=source_coverage_end(e,r);
+    if(covered<r.End)return bad_detail(error,ShengPolicyBank,(UINT32)i,covered,r.End,"SEC prepared RAM");
     for(j=0;j<live->ReservedCount;j++)if(overlap(r,live->Reserved[j]))return bad(error,ShengPolicyReservation,(UINT32)i,live->Reserved[j].Base,live->Reserved[j].End);
     for(j=0;j<linux_dt->ReservedCount;j++)if(overlap(r,linux_dt->Reserved[j]))return bad(error,ShengPolicyReservation,(UINT32)i,linux_dt->Reserved[j].Base,linux_dt->Reserved[j].End);
     for(j=0;j<cut_count;j++)if(overlap(r,cuts[j]))return bad(error,ShengPolicyReservation,(UINT32)i,cuts[j].Base,cuts[j].End);

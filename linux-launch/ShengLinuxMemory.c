@@ -120,9 +120,10 @@ EFI_STATUS ShengLinuxMemoryCheck(SHENG_LINUX_CONTEXT *c) {
   }
   c->Diag->MapCount=(UINT32)n;
   if(!sheng_check_map(&c->Evidence,&c->Live,&c->Linux,c->Map,n,&c->Diag->Policy)) {
-    UnicodeSPrint(line,sizeof line,L"map conflict %u 0x%lx..0x%lx",c->Diag->Policy.Code,c->Diag->Policy.Base,c->Diag->Policy.End);
-    ShengLinuxNote(c,2,EFI_NO_MAPPING,line);
-    return EFI_NO_MAPPING;
+    CONST SHENG_POLICY_ERROR *error=&c->Diag->Policy;
+    UnicodeSPrint(line,sizeof line,L"map conflict %u%a%a idx=%u 0x%lx..0x%lx",error->Code,
+                  error->Detail ? " " : "",error->Detail ? error->Detail : "",error->Index,error->Base,error->End);
+    return memory_stop(c,2,EFI_NO_MAPPING,line);
   }
   UnicodeSPrint(line,sizeof line,L"map %u banks %u reserved %u usable %lu",(UINT32)n,c->Live.BankCount,c->Live.ReservedCount,c->Diag->UsableBytes);
   ShengLinuxNote(c,2,EFI_SUCCESS,line);

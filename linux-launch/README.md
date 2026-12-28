@@ -16,6 +16,8 @@
 
 `79ec6af` 实机重测通过了 L1 的前置检查，随后显示 `L2 map conflict 6 0xA7000000..0xA7400000: No mapping`。这 4 MiB 位于 ABL 的保留范围，却被原桥接 profile 声明为可回收的 Boot Services 数据。桥接构建现将 ABL 交接区和 UEFI FD 发布为 EFI 保留内存，并保留固件所需的地址和缓存映射。DXE 继续按实时保留区核对实际的 EFI 内存图。
 
+`79359b8` 实机重测越过了该保留区，随后显示 `L2 map conflict 5 0x8C0000000..0xC00000000: No mapping`。EFI 内存描述符现在可以由多个连续的 ABL 内存段共同覆盖。真实设备树和 SEC 准备的可用内存仍分别核对，下一轮的 `L2` 输出会区分这两种覆盖错误。[固定 Mu 版本的相邻描述符合并逻辑](https://github.com/microsoft/mu_basecore/blob/cfb93724a06ff86ff5ba971413368a7809ee42a5/MdeModulePkg/Core/Dxe/Mem/Page.c#L1626)
+
 ## 固定输入与构建
 
 [input-lock.json](input-lock.json) 同时锁定原始产物的仓库、源码、run、artifact ID、ZIP 字节数和 SHA256，以及原始 EFI Image、配套 DTB、配置和源码清单哈希。工具只读取该产物已有的内嵌 root/modules/firmware，不重建或替换它们。缺失或过期输入会停止，不会选“最新”产物或其他内核。
