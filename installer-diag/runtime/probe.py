@@ -1,6 +1,6 @@
 #!/usr/bin/python3.12
 # SPDX-License-Identifier: BSD-2-Clause-Patent
-"""Fixed HTTPS probe child. The parent enforces a 12-second total process deadline."""
+"""Read the project's public release feed under the parent's total deadline."""
 import json
 from pathlib import Path
 import ssl
@@ -9,7 +9,7 @@ import urllib.request
 
 from proxy_config import normalize_proxy
 
-URL = 'https://example.com/'
+URL = 'https://api.github.com/repos/wuxl89757-del/xiaomipad-6spro-macos/releases?per_page=1'
 CAFILE = '/etc/ssl/certs/ca-certificates.crt'
 DESTINATION = Path('/run/sheng-diag/probe.bin')
 CONTROL_LIMIT = 512
@@ -58,18 +58,28 @@ def probe(proxy=''):
     if proxy:
         handlers.append(ExplicitHTTPProxy(proxy))
     opener = urllib.request.build_opener(*handlers)
-    # Proxy mode resolves only the proxy endpoint locally. The CONNECT authority
-    # remains example.com:443 and the proxy resolves the origin; no origin-DNS gate.
-    # All resolution happens in this child under the parent's total deadline.
-    with opener.open(URL, timeout=10) as response:
-        if response.geturl() != URL:
+    request = urllib.request.Request(URL, headers={'Accept': 'application/vnd.github+json',
+                                                   'User-Agent': 'sheng-install-update/1'})
+    # The CONNECT route resolves the origin at the proxy, while TLS verifies the origin.
+    with opener.open(request, timeout=10) as response:
+        if response.geturl() != URL or response.status != 200:
             raise RuntimeError('probe-url-changed')
         body = response.read(65537)
         if len(body) > 65536:
             raise RuntimeError('https-size-limit')
+        releases = json.loads(body)
+        if not isinstance(releases, list) or len(releases) > 1:
+            raise RuntimeError('invalid-release-feed')
+        tag = ''
+        if releases:
+            release = releases[0]
+            tag = release.get('tag_name') if isinstance(release, dict) else None
+            if not isinstance(tag, str) or not 1 <= len(tag) <= 128 or not tag.isprintable():
+                raise RuntimeError('invalid-release-tag')
         DESTINATION.write_bytes(body)
         return {'https_status': response.status, 'bytes': len(body), 'tls_verified': True,
-                'proxy_enabled': bool(proxy), 'dns_scope': 'proxy-mediated' if proxy else 'local-origin'}
+                'proxy_enabled': bool(proxy), 'dns_scope': 'proxy-mediated' if proxy else 'local-origin',
+                'release_tag': tag}
 
 
 if __name__ == '__main__':

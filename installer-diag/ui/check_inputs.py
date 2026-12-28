@@ -75,10 +75,10 @@ def check(binary, font, directory):
     messages.append({'ok': False, 'error': 'FixtureError'})
     messages.append({'ui': {'proxy_text': 'stale.example:1'}})
     tap('连接 / Join')
-    tap('DNS + HTTPS 测试 / Probe')
+    tap('检查更新源 / Check updates')
     tap('field:proxy')
     tap('清空 / Clear')
-    tap('DNS + HTTPS 测试 / Probe')
+    tap('检查更新源 / Check updates')
     messages.append({'inspect_inputs': True})
     messages.append({'ok': False, 'error': 'FixtureError'})
     messages.append({'shot': str(directory / 'ui-test-empty.ppm')})
@@ -114,7 +114,7 @@ def check(binary, font, directory):
         raise ValueError('cleared proxy draft was not sent to RAM owner')
     # A new real GUI process receives its RAM draft only at startup.
     restarted = execute([{'ui': {'proxy_text': expected_proxy}},
-                         {'tap': 'DNS + HTTPS 测试 / Probe'}, {'inspect_inputs': True}])
+                         {'tap': '检查更新源 / Check updates'}, {'inspect_inputs': True}])
     if {'op': 'probe', 'proxy': expected_proxy} not in restarted:
         raise ValueError('proxy did not restore across GUI process restart')
     for name in ('password', 'proxy', 'empty'):

@@ -110,14 +110,14 @@ class NetworkTests(unittest.TestCase):
     def test_https_probe_has_fixed_endpoint_verified_tls_and_bound(self):
         source = (HERE / 'runtime/probe.py').read_text()
         self.assertIn("ssl.create_default_context(cafile=", source)
-        self.assertEqual(probe.URL, 'https://example.com/')
+        self.assertEqual(probe.URL, 'https://api.github.com/repos/wuxl89757-del/xiaomipad-6spro-macos/releases?per_page=1')
         self.assertIn('response.read(65537)', source)
         self.assertNotIn('_create_unverified_context', source)
         self.assertNotIn('CERT_NONE', source)
 
     def test_redirects_including_https_to_http_are_rejected(self):
-        request = probe.urllib.request.Request('https://example.com/')
-        for target in ('http://example.org/', 'https://example.org/', 'https://example.com/other'):
+        request = probe.urllib.request.Request(probe.URL)
+        for target in (probe.URL.replace('https://', 'http://'), 'https://example.org/'):
             with self.subTest(target=target), self.assertRaises(RuntimeError):
                 probe.NoRedirect().redirect_request(request, None, 302, 'Found', {}, target)
 
@@ -136,6 +136,7 @@ class NetworkTests(unittest.TestCase):
         reply = MagicMock()
         reply.__enter__.return_value = reply
         reply.geturl.return_value = probe.URL
+        reply.status = 200
         reply.read.return_value = b'x' * 65537
         opener = MagicMock()
         opener.open.return_value = reply
@@ -158,30 +159,23 @@ class NetworkTests(unittest.TestCase):
 
 
 class PackingTests(unittest.TestCase):
-    def reference(self):
-        return dict(ramdisk=b'', ramdisk_addr=0, kernel_addr=32768, tags_addr=31457280)
-
-    def test_v0_roundtrip_all_fields_and_no_released_ramdisk(self):
+    def test_v4_roundtrip_with_no_external_ramdisk_or_bootloader_command_line(self):
         payload = b'test-only-kernel' * 1000
-        packed = builder.pack_boot(payload, self.reference())
-        parsed = builder.parse_boot(packed)
-        self.assertEqual(parsed['kernel'], payload)
-        self.assertEqual(parsed['ramdisk'], b'')
-        self.assertEqual(parsed['kernel_addr'], 32768)
-        self.assertEqual(parsed['ramdisk_addr'], 0)
-        self.assertEqual(parsed['tags_addr'], 31457280)
-        self.assertEqual(parsed['cmdline'], builder.CMDLINE)
+        packed = builder.pack_boot(payload)
+        self.assertEqual(builder.verify_boot(packed, payload),
+                         {'header_version': 4, 'header_size': 1584, 'page': 4096,
+                          'external_ramdisk_bytes': 0, 'kernel_bytes': len(payload)})
+        self.assertEqual(packed[4096:4096 + len(payload)], payload)
         self.assertNotIn(b'root=PARTLABEL', packed[:4096])
-        self.assertNotIn(b'mem=', builder.CMDLINE)
+        self.assertNotIn('mem=', builder.CMDLINE)
         self.assertEqual(len(packed) % 4096, 0)
 
     def test_transport_rejects_ramdisk_trailer_and_bad_version(self):
-        with self.assertRaises(ValueError):
-            builder.pack_boot(b'kernel', {**self.reference(), 'ramdisk': b'unsafe'})
-        good = builder.pack_boot(b'kernel', self.reference())
-        for bad in [good + b'x', good[:8], good[:40] + struct.pack('<I', 3) + good[44:]]:
+        good = builder.pack_boot(b'kernel')
+        for bad in (good + b'x', good[:8], good[:40] + struct.pack('<I', 3) + good[44:],
+                    good[:12] + struct.pack('<I', 64) + good[16:]):
             with self.assertRaises(ValueError):
-                builder.parse_boot(bad)
+                builder.verify_boot(bad, b'kernel')
 
     def test_module_closure_includes_dependencies_and_rejects_missing(self):
         deps = 'kernel/a.ko: kernel/b.ko\nkernel/b.ko:\nkernel/c.ko:\n'

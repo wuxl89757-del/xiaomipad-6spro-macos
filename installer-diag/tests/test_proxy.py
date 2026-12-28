@@ -41,7 +41,7 @@ class ProxyValidationTests(unittest.TestCase):
 
 
 class ProbeRoutingTests(unittest.TestCase):
-    def execute_probe(self, value):
+    def execute_probe(self, value, body=b'[]'):
         captured = {}
         original_handler = probe.urllib.request.HTTPSHandler
         response = MagicMock()
@@ -49,7 +49,7 @@ class ProbeRoutingTests(unittest.TestCase):
         response.msg = 'OK'
         response.info.return_value = {}
         response.geturl.return_value = probe.URL
-        response.read.return_value = b'ok'
+        response.read.return_value = body
         response.__enter__.return_value = response
         class Transport(original_handler):
             def https_open(self, request):
@@ -65,7 +65,7 @@ class ProbeRoutingTests(unittest.TestCase):
                 patch.object(probe, 'DESTINATION', Path(temporary) / 'probe.bin'), \
                 patch.object(socket, 'getaddrinfo', side_effect=AssertionError('no preflight origin DNS')):
             result = probe.probe(value)
-            self.assertEqual((Path(temporary) / 'probe.bin').read_bytes(), b'ok')
+            self.assertEqual((Path(temporary) / 'probe.bin').read_bytes(), body)
         ca.assert_called_once_with(cafile=probe.CAFILE)
         self.assertTrue(context.check_hostname)
         self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
@@ -74,17 +74,22 @@ class ProbeRoutingTests(unittest.TestCase):
 
     def test_blank_uses_direct_actual_opener_path_without_ambient_proxy(self):
         captured, result = self.execute_probe('')
-        self.assertEqual(captured['host'], 'example.com')
+        self.assertEqual(captured['host'], 'api.github.com')
         self.assertIsNone(captured['tunnel_host'])
         self.assertFalse(result['proxy_enabled'])
         self.assertEqual(result['dns_scope'], 'local-origin')
+        self.assertEqual(result['release_tag'], '')
 
     def test_explicit_proxy_routes_connect_despite_no_proxy_and_no_origin_dns(self):
         captured, result = self.execute_probe('http://192.0.2.10:8080')
         self.assertEqual(captured['host'], '192.0.2.10:8080')
-        self.assertEqual(captured['tunnel_host'], 'example.com')
+        self.assertEqual(captured['tunnel_host'], 'api.github.com')
         self.assertTrue(result['proxy_enabled'])
         self.assertEqual(result['dns_scope'], 'proxy-mediated')
+
+    def test_release_feed_reports_a_tag(self):
+        _, result = self.execute_probe('', b'[{"tag_name":"v0.1.0"}]')
+        self.assertEqual(result['release_tag'], 'v0.1.0')
 
     def test_child_control_is_bounded_and_has_exact_schema(self):
         self.assertEqual(probe.read_control(io.BytesIO(b'{"proxy":"proxy.example:80"}')), 'http://proxy.example:80')
@@ -105,7 +110,7 @@ class ProxySessionTests(unittest.TestCase):
     def test_proxy_goes_only_to_fixed_child_stdin_under_total_deadline(self):
         diag.SESSION_PROXY = 'http://private.example:8080'
         result = {'https_status': 200, 'bytes': 2, 'tls_verified': True,
-                  'proxy_enabled': True, 'dns_scope': 'proxy-mediated'}
+                  'proxy_enabled': True, 'dns_scope': 'proxy-mediated', 'release_tag': ''}
         with patch.object(diag, 'run', return_value=json.dumps(result)) as run:
             self.assertEqual(diag.https_probe(), result)
         self.assertEqual(run.call_args.args, (diag.PROBE_PROGRAM,))
@@ -115,12 +120,12 @@ class ProxySessionTests(unittest.TestCase):
 
     def test_legacy_join_and_probe_schemas_remain_accepted(self):
         with patch.object(diag, 'storage_ok'), patch.object(diag, 'event'), \
-                patch.object(diag, 'network_status', return_value={'associated': True}), \
+                patch.object(diag, 'network_status', return_value={'associated': True, 'ip': '192.0.2.10'}), \
                 patch.object(diag, 'wpa') as wpa:
             self.assertTrue(diag.dispatch({'op': 'join', 'ssid': 'fixture', 'password': 'fixture-pass'})['associated'])
             wpa.return_value.join.assert_called_once_with('fixture', 'fixture-pass')
         result = {'https_status': 200, 'bytes': 1, 'tls_verified': True,
-                  'proxy_enabled': False, 'dns_scope': 'local-origin'}
+                  'proxy_enabled': False, 'dns_scope': 'local-origin', 'release_tag': ''}
         with patch.object(diag, 'storage_ok'), patch.object(diag, 'event'), patch.object(diag, 'https_probe', return_value=result):
             self.assertEqual(diag.dispatch({'op': 'probe'}), result)
 

@@ -1,8 +1,8 @@
-# sheng RAM touch and Wi-Fi diagnostic
+# sheng RAM Install and Update preview
 
-This is a separate Linux diagnostic for the Xiaomi Pad 6S Pro (sheng), targeting the owner's 16 GB SKU. It provides the donor's Linux fbdev/evdev LVGL architecture, a bilingual Simplified Chinese default UI, touch direction and four-corner checks, Wi-Fi scan/join, DHCP, DNS and a bounded certificate-verified HTTPS probe. It reports live Linux MemTotal and online CPUs; it does not impose an 8 GB memory limit or equate the SKU's advertised capacity with usable RAM.
+This separate Linux image opens Install and Update on the Xiaomi Pad 6S Pro (sheng) 16 GB SKU. It uses the existing fbdev and evdev touch path, scans and joins Wi-Fi, obtains an IP address and checks the project's public release feed over HTTPS. This preview reads release metadata in RAM.
 
-The source is prepared and host safety tests run. **Native ARM build, temporary boot, display, touch, USB and Wi-Fi remain unverified until their respective build/hardware results exist.** An image produced by CI is named `candidate`, not a tested installer.
+ABL returned `Load Error` on the earlier v0 diagnostic. This candidate uses the same v4 envelope as the project's Fastboot-tested firmware builds. Direct Linux entry and on-device networking require a new hardware test.
 
 ## Build
 
@@ -21,13 +21,11 @@ The builder requires a fresh work directory. It has no device commands and does 
 
 Primary release 7.3.4 at kernel commit `87ac0f2347eb433933841e6854950dd90e96e6b2` was downloaded and verified. The release image and Debian package have the same kernel payload, DTB and configuration. Their exact hashes and sizes are in [PROVENANCE.md](PROVENANCE.md).
 
-The primary image proves an Android boot v0 wrapper containing `Image.gz` followed by the sheng DTB, with 4096-byte pages, kernel address `0x8000`, tags address `0x01e00000`, and no external ramdisk. It does **not** establish a safe external initrd address. The diagnostic therefore rebuilds that exact source and configuration, disables the internal UFS host, and embeds the new initramfs with `CONFIG_INITRAMFS_SOURCE`. It keeps the proven wrapper addresses and keeps external ramdisk address/size at zero. It replaces the original `root=PARTLABEL=userdata` command line with the RAM diagnostic command line.
+The primary v0 image supplies the reference kernel and sheng DTB. The installer rebuilds their source, disables the internal UFS host and embeds the RAM root. Its v4 envelope contains `Image.gz` followed by the sheng DTB and has an empty ramdisk section. The kernel uses its own command line and built-in initramfs when the bootloader supplies a vendor ramdisk.
 
 The first build pass uses the staged RAM root so the actual XZ compression choice remains selected while producing the matching kernel and 20 selected modules in the pinned reference dependency closure. Its intermediate incomplete-root Image is never exported or booted. After adding those modules and notices, the second pass forces regeneration of both generated CPIO and compressed archive from the completed root. The parsed module/final configs must agree except for the documented initramfs source path, which is the same in both current passes. The builder checks every module's vermagic, runs `depmod`, verifies the resulting dependency closure, and never strips signatures, force-loads a module or bypasses a kernel module check. The upstream configuration has module signing and modversions disabled; the builder does not claim it contains signed modules.
 
-The new v0 image is parsed back after packing. Its payload, every address, page size, command line, absent second stage/ramdisk, version and length are checked, and its size must be strictly below the actual 192 MiB boot partition. No untouched released ramdisk is used. No Apple/macOS binaries are downloaded or packaged.
-
-The next candidate combines the requested proxy/keyboard follow-up with a separate loading-space experiment: the embedded initramfs uses the exact kernel's XZ recipe, while the outer kernel remains `Image.gz`. All root files are retained. This combination is not a single-variable causal test, and no target loader memory window or 96 MiB limit is established. The manifest records `initramfs_compression`, the actual compressed `kernel_image_gzip_bytes`, raw `kernel_image_file_bytes`, and ARM64-header effective `kernel_image_memory_bytes`; no size estimate is substituted for a rebuilt measurement. Native build/inspection and actual Linux entry remain gates.
+The builder checks the v4 payload, padding, empty ramdisk, version and length. The manifest records `initramfs_compression`, `kernel_image_gzip_bytes`, `kernel_image_file_bytes` and the ARM64 header's `kernel_image_memory_bytes`.
 
 ## RAM and storage boundaries
 
@@ -61,7 +59,7 @@ The corner enum is `top-left`, `top-right`, `bottom-left`, `bottom-right`. Trans
 
 The supplicant control-socket design comes from the pinned donor. It supports open networks and WPA2/WPA3 Personal, not enterprise authentication. DHCP can update only the radio's address/routes and the resolver file in `/run`. A successful join does not assert internet access.
 
-The probe is fixed to `https://example.com/`, uses the bundled pinned CA roots and default TLS certificate validation, disables proxy inheritance, resolves DNS, times out after 12 seconds and accepts at most 64 KiB into `/run/sheng-diag/probe.bin`. It never uploads an SSID, device ID, public IP, credential or probe body.
+The update check reads the [project's public Releases API](https://api.github.com/repos/wuxl89757-del/xiaomipad-6spro-macos/releases?per_page=1) with the bundled CA roots. The response is limited to 64 KiB and 12 seconds and validated as a release list. An empty list indicates a reachable feed with no public releases.
 
 A fresh, recorded build epoch is the fallback when the RTC is behind; the UI explicitly labels this clock source. This is not authenticated current time or proof of a working RTC. Certificates remain verified and may fail if the image becomes stale or the clock is otherwise wrong. No HTTP clock rewrite, `curl -k`, TLS bypass or silent certificate acceptance is used. Locale defaults to bilingual Simplified Chinese and timezone to `Asia/Shanghai`.
 
@@ -83,7 +81,7 @@ Existing `join` and `probe` request schemas remain accepted. A session proxy can
 
 `{"op":"ui_proxy","value":"..."}` is a strict local-GUI-only draft operation and is rejected on USB. It does not enable networking or accept a malformed endpoint for use.
 
-The fixed probe child receives only a normalized proxy through capped 512-byte stdin JSON, never shell interpolation, command-line arguments or exported logs. Explicit proxy routing is honored even if ambient `NO_PROXY` exists. A proxy can resolve the origin name, so proxy-mediated HTTPS does not require a separate successful local lookup of `example.com`; its success is labelled **origin DNS by proxy**, not proof of local origin DNS. A proxy hostname itself still needs local resolution; an IP proxy endpoint avoids that requirement. The 12-second total child deadline, origin CA/hostname validation, fixed HTTPS endpoint, redirect refusal and 64 KiB RAM body limit remain in force.
+The update check child receives the normalized proxy through a 512-byte stdin JSON request. Direct mode resolves the feed host locally. In proxy mode the relay can resolve the feed host, and the UI labels the successful check as using a proxy. The probe validates the origin certificate and refuses redirects in either mode.
 
 CI runs the actual native headless LVGL pointer/keyboard tests before kernel compilation, including typing distinct password/proxy text, focus switching, slash/colon/digits, backspace, clear, masking, local protocol output and GUI-process restart restoration. It captures three lossless 3048×2032 PNGs and labelled synthetic-fixture metadata. These are public synthetic CI inputs, not device measurements or runtime credentials. The new interaction/render tests and physical proxy/keyboard behavior remain unverified until the corresponding CI/device results exist.
 

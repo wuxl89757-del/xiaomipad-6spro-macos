@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause-Patent
-"""Build a coherent source-kernel RAM diagnostic; never executes a released target image.
+"""Build the source-kernel sheng RAM installer; never executes a released target image.
 
 Native Ubuntu 24.04 arm64: python3 installer-diag/build.py --work work/diag --out dist/installer-diag
-The released image is parsed only as a transport reference. Its kernel, config and DTB are
-cross-checked against the matching .deb. A new UFS-disabled kernel embeds our new initramfs,
-so the proven no-external-ramdisk v0 transport needs no invented ramdisk address.
+The released v0 image, kernel config and DTB are cross-checked against the matching .deb.
+The new UFS-disabled kernel embeds the installer and uses Android boot v4 for Fastboot.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -34,7 +33,8 @@ FONT_NOTICES = {
     'FontAwesome5-LICENSE.txt': 'de784a808496d49f5f80dd9d1d6e9a51cff712cfbc339e7c25155631ae3cdb5d',
 }
 PAGE = 4096
-CMDLINE = b'rdinit=/init ro console=tty0 loglevel=4 sheng.diag=1'
+V4_HEADER_SIZE = 1584
+CMDLINE = 'rdinit=/init ro console=tty0 loglevel=4 udmabuf.size_limit_mb=256'
 
 
 def sha(data):
@@ -141,29 +141,30 @@ def kernel_image_sizes(image):
     return {'kernel_image_file_bytes': len(image), 'kernel_image_memory_bytes': memory_bytes}
 
 
-def pack_boot(kernel, reference):
-    # Use every address/page/version from the verified sheng no-ramdisk reference.
-    # The initramfs is embedded by Kbuild, so ramdisk remains exactly absent.
-    if reference['ramdisk'] or reference['ramdisk_addr'] != 0:
-        raise ValueError('unexpected reference ramdisk')
+def pack_boot(kernel):
+    """Use the same v4 envelope as the proven sheng Fastboot builds."""
     header = bytearray(PAGE)
     header[:8] = b'ANDROID!'
-    struct.pack_into('<10I', header, 8, len(kernel), reference['kernel_addr'], 0, 0, 0, 0,
-                     reference['tags_addr'], PAGE, 0, 0)
-    header[64:64 + len(CMDLINE)] = CMDLINE
-    # Android v0 legacy ID: SHA1(kernel,size,ramdisk,size,second,size). Interoperability only.
-    digest = hashlib.sha1()
-    for body in (kernel, b'', b''):
-        digest.update(body)
-        digest.update(struct.pack('<I', len(body)))
-    header[576:596] = digest.digest()
-    image = bytes(header) + kernel + bytes(-len(kernel) % PAGE)
-    if len(image) >= LOCK['max_image_bytes']:
-        raise ValueError('image must be strictly smaller than the real 192 MiB boot partition')
-    parsed = parse_boot(image)
-    if parsed['kernel'] != kernel or parsed['cmdline'] != CMDLINE or parsed['ramdisk']:
+    struct.pack_into('<4I', header, 8, len(kernel), 0, 0, V4_HEADER_SIZE)
+    struct.pack_into('<I', header, 40, 4)
+    return bytes(header) + kernel + bytes(-len(kernel) % PAGE)
+
+
+def verify_boot(data, kernel):
+    if not PAGE <= len(data) < LOCK['max_image_bytes'] or data[:8] != b'ANDROID!':
+        raise ValueError('bad Android boot image size or magic')
+    size, ramdisk, os_version, header_size = struct.unpack_from('<4I', data, 8)
+    version = struct.unpack_from('<I', data, 40)[0]
+    if (size, ramdisk, os_version, header_size, version) != (len(kernel), 0, 0, V4_HEADER_SIZE, 4):
+        raise ValueError('unexpected Android v4 header')
+    if any(data[24:40]) or any(data[44:PAGE]):
+        raise ValueError('unexpected header fields or padding')
+    if len(data) != PAGE + size + (-size % PAGE) or any(data[PAGE + size:]):
+        raise ValueError('unexpected payload length or padding')
+    if data[PAGE:PAGE + size] != kernel:
         raise ValueError('boot packing round trip failed')
-    return image
+    return {'header_version': version, 'header_size': header_size, 'page': PAGE,
+            'external_ramdisk_bytes': ramdisk, 'kernel_bytes': size}
 
 
 def module_closure(dep_text, roots):
@@ -255,6 +256,8 @@ def fetch_inputs(cache):
 def verify_reference(cache):
     kernel = LOCK['kernel']
     ref = parse_boot((cache / 'boot_sheng_singleboot.img').read_bytes())
+    if ref['ramdisk'] or ref['ramdisk_addr'] != 0:
+        raise ValueError('unexpected reference ramdisk')
     archive = deb_tar(cache / 'linux-xiaomi-sheng.deb')
     payload = read_member(archive, 'boot/Image.gz-dtb_sheng')
     if payload != ref['kernel'] or sha(payload) != kernel['kernel_payload_sha256']:
@@ -276,7 +279,7 @@ def verify_reference(cache):
     closure = module_closure(dep, LOCK['module_roots'])
     if closure != LOCK['reference_module_closure']:
         raise ValueError('reference module dependency closure changed')
-    return ref, closure
+    return closure
 
 
 def unpack_source(archive_path, destination):
@@ -512,6 +515,7 @@ def kernel_config(source, root):
             '--disable', 'PHY_QCOM_QMP_UFS', '--disable', 'DEBUG_INFO', '--enable', 'DEBUG_INFO_NONE',
             '--disable', 'DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT', '--disable', 'DEBUG_INFO_DWARF4',
             '--disable', 'DEBUG_INFO_DWARF5', '--disable', 'DEBUG_INFO_BTF', '--disable', 'DEBUG_INFO_BTF_MODULES',
+            '--set-str', 'CMDLINE', CMDLINE, '--enable', 'CMDLINE_FORCE', '--enable', 'INITRAMFS_FORCE',
             '--set-str', 'INITRAMFS_SOURCE', str(root),
             '--disable', 'INITRAMFS_COMPRESSION_GZIP', '--enable', 'INITRAMFS_COMPRESSION_XZ',
             '--disable', 'INITRAMFS_COMPRESSION_NONE']
@@ -553,7 +557,7 @@ def build(work, out, cache):
     work.mkdir(parents=True)
     out.mkdir(parents=True, exist_ok=True)
     fetch_inputs(cache)
-    ref, closure = verify_reference(cache)
+    closure = verify_reference(cache)
     root = work / 'root'
     for name in ('bin', 'sbin', 'usr/bin', 'usr/sbin', 'usr/share/licenses', 'opt/sheng-diag', 'etc', 'dev', 'proc', 'sys', 'run', 'tmp'):
         (root / name).mkdir(parents=True, exist_ok=True)
@@ -635,6 +639,9 @@ def build(work, out, cache):
         raise ValueError('internal UFS host support must be disabled')
     if 'CONFIG_INITRAMFS_SOURCE="' + str(root) + '"' not in final_config:
         raise ValueError('embedded initramfs config missing')
+    for option in ('CMDLINE_FORCE=y', 'INITRAMFS_FORCE=y', f'CMDLINE="{CMDLINE}"'):
+        if 'CONFIG_' + option + '\n' not in final_config:
+            raise ValueError('installer must use its own command line and built-in initramfs')
     refresh_initramfs(source)
     kernel_make(source, env, 'Image.gz', 'qcom/sm8550-xiaomi-sheng.dtb')
     image_gz = (source / 'arch/arm64/boot/Image.gz').read_bytes()
@@ -644,18 +651,19 @@ def build(work, out, cache):
     if raw_image != (source / 'arch/arm64/boot/Image').read_bytes():
         raise ValueError('Image.gz does not reproduce the actual built Image file')
     image_sizes = kernel_image_sizes(raw_image)
-    candidate = pack_boot(payload, ref)
-    (out / 'sheng-ram-diag-16gb-candidate.img').write_bytes(candidate)
+    candidate = pack_boot(payload)
+    transport = verify_boot(candidate, payload)
+    (out / 'sheng-install-update-16gb.img').write_bytes(candidate)
     (out / 'kernel.config').write_text(final_config)
     (out / 'modules.json').write_text(json.dumps({'release': release, 'modules': rebuilt_closure}, indent=2) + '\n')
     command(['dtc', '-I', 'dtb', '-O', 'dts', '-o', out / 'sheng.dts', source / 'arch/arm64/boot/dts/qcom/sm8550-xiaomi-sheng.dtb'])
-    manifest = {'kind': 'personal RAM diagnostic candidate; HARDWARE UNVERIFIED', 'target': 'xiaomi,sheng 16 GB SKU',
+    manifest = {'kind': 'personal RAM install and update candidate; HARDWARE UNVERIFIED', 'target': 'xiaomi,sheng 16 GB SKU',
                 'kernel_source': LOCK['kernel']['commit'], 'kernel_release': release, 'build_epoch': epoch,
                 'firmware_source': LOCK['firmware']['commit'], 'firmware_license': 'unspecified upstream; not covered by project license',
                 'image_bytes': len(candidate), 'partition_limit_bytes': LOCK['max_image_bytes'],
                 'kernel_image_gzip_bytes': len(image_gz), **image_sizes,
-                'transport': {k: v.decode() if isinstance(v, bytes) else v for k, v in parse_boot(candidate).items() if k not in ('kernel', 'ramdisk')},
-                'initramfs': 'embedded in source-built kernel; external ramdisk absent',
+                'transport': transport, 'kernel_cmdline': CMDLINE,
+                'initramfs': 'embedded in source-built kernel; ignores bootloader-provided initrd',
                 'initramfs_compression': 'xz',
                 'busybox_applets': applets, 'ufs_host': 'disabled in final config',
                 'runtime_storage': 'never mounted; fallback BLKROSET guard; no disk-write operations',

@@ -20,7 +20,7 @@ from proxy_config import MAX_PROXY_TEXT, normalize_proxy
 RUN = Path('/run/sheng-diag')
 SYS = Path('/sys')
 BLKROSET, BLKROGET = 0x125d, 0x125e
-STATE = {'mode': 'RAM diagnostic', 'storage': 'waiting', 'usb': 'waiting for UDC',
+STATE = {'mode': 'RAM install and update', 'storage': 'waiting', 'usb': 'waiting for UDC',
          'touch': 'unverified', 'network': 'idle', 'clock': 'unset', 'corners': []}
 LOCK = threading.RLock()
 OP_LOCK = threading.Lock()
@@ -30,6 +30,10 @@ PROBE_PROGRAM = ['/usr/bin/python3.12', '/opt/sheng-diag/probe.py']
 PROBE_TIMEOUT = 12
 SESSION_PROXY = ''
 SESSION_PROXY_DRAFT = ''
+
+
+class NetworkFailure(RuntimeError):
+    """An operation stage that is safe to show on screen and export over USB."""
 
 
 def run(argv, timeout=20, input_text=None):
@@ -154,7 +158,7 @@ class Supplicant:
         interfaces = [p.name for p in Path('/sys/class/net').glob('*')
                       if (p / 'wireless').exists() or (p / 'phy80211').exists()]
         if not interfaces:
-            raise RuntimeError('wifi-interface-missing')
+            raise NetworkFailure('wifi-interface-missing')
         self.ifname = sorted(interfaces)[0]
         conf = RUN / 'wpa.conf'
         conf.write_text('ctrl_interface=/run/wpa_supplicant\nupdate_config=0\n')
@@ -196,7 +200,8 @@ class Supplicant:
         return dict(line.split('=', 1) for line in self.request('STATUS').splitlines() if '=' in line)
 
     def scan(self):
-        self.request('SCAN')
+        if self.request('SCAN') not in ('OK', 'FAIL-BUSY'):
+            raise NetworkFailure('wifi-scan-failed')
         time.sleep(4)
         return parse_scan(self.request('SCAN_RESULTS'))
 
@@ -226,9 +231,12 @@ class Supplicant:
                 break
             time.sleep(1)
         else:
-            raise RuntimeError('wifi-association-timeout')
-        run(['/bin/udhcpc', '-i', self.ifname, '-n', '-q', '-f', '-t', '5', '-T', '3',
-             '-s', '/opt/sheng-diag/dhcp.py'], timeout=25)
+            raise NetworkFailure('wifi-association-timeout')
+        try:
+            run(['/bin/udhcpc', '-i', self.ifname, '-n', '-q', '-f', '-t', '5', '-T', '3',
+                 '-s', '/opt/sheng-diag/dhcp.py'], timeout=25)
+        except (OSError, subprocess.SubprocessError):
+            raise NetworkFailure('wifi-dhcp-failed') from None
 
 
 def wpa():
@@ -242,7 +250,8 @@ def network_status():
     status = wpa().status()
     # Local UI receives IP. Logs/USB status only expose booleans, never identifiers.
     return {'associated': status.get('wpa_state') == 'COMPLETED',
-            'ip': status.get('ip_address', ''), 'dns_configured': 'nameserver ' in Path('/etc/resolv.conf').read_text()}
+            'ip': status.get('ip_address', ''), 'dns_configured': 'nameserver ' in
+            (Path('/etc/resolv.conf').read_text() if Path('/etc/resolv.conf').exists() else '')}
 
 
 def https_probe():
@@ -258,11 +267,16 @@ def https_probe():
     control = json.dumps({'proxy': proxy}, ensure_ascii=True)
     if len(control.encode()) > 512:
         raise RuntimeError('invalid-probe-control')
-    result = json.loads(run(PROBE_PROGRAM, timeout=PROBE_TIMEOUT, input_text=control))
-    if (set(result) != {'https_status', 'bytes', 'tls_verified', 'proxy_enabled', 'dns_scope'} or
-            not isinstance(result['https_status'], int) or result['tls_verified'] is not True or
+    try:
+        result = json.loads(run(PROBE_PROGRAM, timeout=PROBE_TIMEOUT, input_text=control))
+    except (OSError, subprocess.CalledProcessError, ValueError):
+        raise NetworkFailure('update-source-failed') from None
+    if (not isinstance(result, dict) or
+            set(result) != {'https_status', 'bytes', 'tls_verified', 'proxy_enabled', 'dns_scope', 'release_tag'} or
+            result['https_status'] != 200 or result['tls_verified'] is not True or
             not isinstance(result['bytes'], int) or not 0 <= result['bytes'] <= 65536 or
             result['proxy_enabled'] is not bool(proxy) or
+            not isinstance(result['release_tag'], str) or len(result['release_tag']) > 128 or
             result['dns_scope'] != ('proxy-mediated' if proxy else 'local-origin')):
         raise RuntimeError('invalid-probe-result')
     return result
@@ -316,25 +330,36 @@ def dispatch(message, local=False):
             configure_proxy(message['proxy'])
         if op == 'scan':
             results = wpa().scan()
+            STATE['network'] = f'{len(results)} network(s) found'
+            event('wifi-scan-completed')
             # Network names are for this RAM UI/USB response only; never log or upload them.
             return {'networks': results}
         if op == 'join':
             STATE['network'] = 'joining'
             wpa().join(message['ssid'], message['password'])
-            STATE['network'] = 'associated; DHCP complete'
-            event('wifi-joined-dhcp')
             result = network_status()
+            if not result['associated'] or not result.get('ip'):
+                raise NetworkFailure('wifi-dhcp-failed')
+            STATE['network'] = 'associated; IP acquired'
+            event('wifi-joined-dhcp')
             return result if local else {k: bool(v) for k, v in result.items()}
-        result = https_probe()
-        STATE['network'] = ('Verified HTTPS via HTTP proxy; origin DNS by proxy' if result['proxy_enabled']
-                            else 'Local origin DNS + verified HTTPS successful')
-        event('https-probe-ok')
+        try:
+            result = https_probe()
+        except subprocess.TimeoutExpired:
+            raise NetworkFailure('update-source-timeout') from None
+        STATE['network'] = ('Release feed HTTPS verified via proxy' if result['proxy_enabled']
+                            else 'Release feed HTTPS verified directly')
+        event('update-source-verified')
         return result
 
 
 def safe_reply(message, local=False):
     try:
         return {'ok': True, 'result': dispatch(message, local)}
+    except NetworkFailure as exc:
+        STATE['network'] = str(exc)
+        event(str(exc))
+        return {'ok': False, 'error': str(exc)}
     except Exception as exc:
         # Never emit exception messages: they can contain SSIDs, addresses or credentials.
         code = type(exc).__name__

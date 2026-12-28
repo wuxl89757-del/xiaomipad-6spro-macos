@@ -212,17 +212,34 @@ void ui_show(cJSON *msg)
         }
         lv_label_set_text(result_label, y ? "选择网络 / Select a network" : "未发现网络 / No networks found");
     } else if (cJSON_IsFalse(cJSON_GetObjectItem(msg, "ok"))) {
-        lv_label_set_text(result_label, !strcmp(string(msg, "error"), "InvalidProxy") ?
-                          "代理格式有误 / Invalid proxy\nhost:port；清空可直连 / Clear for direct" :
-                          "诊断操作失败 / Diagnostic operation failed\n查看 USB status/logs；没有存储写入。");
+        const char *error = string(msg, "error");
+        const char *detail = "操作失败 / Operation failed\n查看 USB 日志 / See USB logs";
+        if (!strcmp(error, "InvalidProxy"))
+            detail = "代理格式有误 / Invalid proxy\nhost:port；清空可直连 / Clear for direct";
+        else if (!strcmp(error, "wifi-interface-missing"))
+            detail = "未识别 Wi-Fi 网卡 / Wi-Fi interface missing";
+        else if (!strcmp(error, "wifi-scan-failed"))
+            detail = "扫描未成功 / Scan failed\n请重新扫描 / Try scanning again";
+        else if (!strcmp(error, "wifi-association-timeout"))
+            detail = "连接热点超时 / Wi-Fi connection timed out";
+        else if (!strcmp(error, "wifi-dhcp-failed"))
+            detail = "未获取 IP 地址 / No IP address obtained";
+        else if (!strcmp(error, "update-source-failed") || !strcmp(error, "update-source-timeout"))
+            detail = "更新源访问失败 / Release feed unavailable";
+        lv_label_set_text(result_label, detail);
     } else if (cJSON_IsObject(r)) {
-        if (cJSON_GetObjectItem(r, "https_status"))
-            lv_label_set_text(result_label, cJSON_IsTrue(cJSON_GetObjectItem(r, "proxy_enabled")) ?
-                              "代理 HTTPS 成功 / Proxy HTTPS verified\n目标 DNS 由代理解析 / Origin DNS by proxy" :
-                              "本地 DNS + HTTPS 成功 / Direct verified\n证书已验证 / Certificate verified · ≤64 KiB");
-        else if (cJSON_GetObjectItem(r, "ip")) {
+        if (cJSON_GetObjectItem(r, "https_status")) {
+            const char *tag = string(r, "release_tag");
+            const char *label = cJSON_IsTrue(cJSON_GetObjectItem(r, "proxy_enabled")) ?
+                                "已通过代理访问更新源 / Feed reached via proxy" :
+                                "已访问更新源 / Release feed reached";
+            char line[768];
+            snprintf(line, sizeof line, "%s\n%s%s", label,
+                     *tag ? "发布版本 / Release: " : "暂无发布版本 / No releases", tag);
+            lv_label_set_text(result_label, line);
+        } else if (cJSON_GetObjectItem(r, "ip")) {
             char line[180];
-            snprintf(line, sizeof line, "已连接 / Joined · IP: %s\n继续 HTTPS 测试 / Probe checks DNS/TLS", string(r, "ip"));
+            snprintf(line, sizeof line, "已连接 / Joined · IP: %s\n可以检查更新 / Ready to check updates", string(r, "ip"));
             lv_label_set_text(result_label, line);
         }
     }
@@ -330,12 +347,12 @@ int ui_init(lv_display_t *disp, const char *font_path, int english)
     lv_obj_set_scrollable(root, false);
     lv_obj_set_style_bg_color(root, lv_color_hex(BG), 0);
     lv_obj_set_style_text_font(root, face, 0);
-    text(root, "sheng · RAM 触摸与 Wi-Fi 诊断 / Touch + Wi-Fi diagnostics", 180, 110, width - 360);
-    session_label = text(root, "仅 RAM · 无安装操作 / RAM only · Diagnostic session", 180, 180, width - 360);
-    status_label = text(root, "等待诊断状态 / Waiting for status…", 180, 280, width - 360);
+    text(root, "安装与更新 / Install and update", 180, 110, width - 360);
+    session_label = text(root, "Wi-Fi 与更新检查 · RAM 测试版 / RAM preview", 180, 180, width - 360);
+    status_label = text(root, "正在准备网络 / Preparing network…", 180, 280, width - 360);
     button(root, "刷新状态 / Status", 180, 810, 550, 110, action, "status");
     button(root, "扫描 Wi-Fi / Scan", 760, 810, 550, 110, action, "scan");
-    button(root, "DNS + HTTPS 测试 / Probe", 1340, 810, 700, 110, probe_action, NULL);
+    button(root, "检查更新源 / Check updates", 1340, 810, 700, 110, probe_action, NULL);
     button(root, "触摸方向 / Transform", 2070, 810, 750, 110, transform, NULL);
     networks = lv_obj_create(root);
     lv_obj_set_pos(networks, 180, 960);

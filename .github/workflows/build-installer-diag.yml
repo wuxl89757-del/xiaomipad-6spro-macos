@@ -3,7 +3,7 @@ name: Build sheng RAM touch and Wi-Fi diagnostic
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, codex/sheng-install-update]
     paths:
       - 'installer-diag/**'
       - '.github/workflows/build-installer-diag.yml'
@@ -35,7 +35,7 @@ jobs:
       - name: Run host safety, protocol and packing tests
         shell: bash
         run: python3 -m unittest discover -s installer-diag/tests -v
-      - name: Build matching kernel, embedded RAM environment and candidate image
+      - name: Build matching kernel and RAM install and update image
         shell: bash
         run: |
           set -o pipefail
@@ -45,11 +45,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: sheng-ram-diag-16gb-candidate
+          name: sheng-install-update-16gb
           if-no-files-found: error
           retention-days: 7
           path: |
-            dist/installer-diag/sheng-ram-diag-16gb-candidate.img
+            dist/installer-diag/sheng-install-update-16gb.img
             dist/installer-diag/manifest.json
             dist/installer-diag/source-lock.json
             dist/installer-diag/SHA256SUMS
