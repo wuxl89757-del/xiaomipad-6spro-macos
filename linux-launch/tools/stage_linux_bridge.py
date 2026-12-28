@@ -178,6 +178,9 @@ def patch_memory(text):
   {"FD Reserved", 0xA7000000, 0x00100000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
   {"UEFI FD", 0xA7100000, 0x00300000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
 ''','ABL handoff and firmware reservations')
+    # The pinned mainline DTB assigns this range to RMTFS even if ABL disabled MPSS.
+    text=replace(text,'      (MpssDisabled && D.Address == 0xccd00000 && AsciiStrCmp (D.Name, "rmtfs-region@ccd00000") == 0) ||\n',
+                 '','keep the fixed mainline RMTFS reservation')
     text=replace(text,'STATIC UINTN mPreparedCount;','STATIC UINTN mPreparedCount;\nSTATIC BOOLEAN mShengPackedMailbox, mShengConsumed;\nSTATIC SHENG_MEMORY_HEADER mShengEvidence;','memory state')
     text=replace(text,'  mPreparedCount = 0;\n','  mPreparedCount = 0;\n  mShengPackedMailbox = FALSE;\n  mShengConsumed = FALSE;\n  ZeroMem (&mShengEvidence, sizeof (mShengEvidence));\n','prepare reset')
     old='    Range->Base = Mailbox[1];\n    Range->End = Mailbox[1] + Mailbox[2];\n    return Range->Base < Range->End && Range->End <= MAX_UINT64 - SHENG_PAGE_MASK;'

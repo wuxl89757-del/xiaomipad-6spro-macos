@@ -57,6 +57,14 @@ class BridgeStagingTests(unittest.TestCase):
             '{"UEFI FD Reserved", 0xA7400000, 0x00200000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},',
         ])
 
+    def test_rmtfs_is_preserved_when_mpss_is_disabled(self):
+        self.stage()
+        memory=(self.uefi/'Platforms/Xiaomi/shengPkg/Library/MemoryMapLib/MemoryMapLib.c').read_text()
+        self.assertIn('{"rmtfs-region@ccd00000", 0xCCD00000, 0x00280000, AddMem, MEM_RES, UNCACHEABLE, Reserv, UNCACHED_UNBUFFERED_XN}',memory)
+        reclaim=memory.split('BOOLEAN Reclaim = ',1)[1].split(';',1)[0]
+        self.assertNotIn('rmtfs-region@ccd00000',reclaim)
+        self.assertIn('MpssDisabled && AsciiStrCmp (D.Name, "PIL Reserved gap0")',reclaim)
+
     def test_source_drift_rejects_before_any_checkout_mutation(self):
         path=self.uefi/'Silicon/Silicium/SiliciumPkg/Sec/Sec.c';path.write_text(path.read_text()+'\n// drift\n')
         board=self.uefi/'Platforms/Xiaomi/shengPkg/sheng.dsc';before=board.read_bytes()

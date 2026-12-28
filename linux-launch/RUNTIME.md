@@ -20,7 +20,8 @@ library getter cannot qualify it. Runtime rejects missing/duplicate/fallback or
 inconsistent evidence, reparses actual original-x0 FDT bytes, and checks every
 Linux-usable WB EFI descriptor against live banks, prepared usable source
 regions, live/mainline fixed reservations, source hardware cuts and boot inputs.
-This includes the potentially reclaimed rmtfs region `0xCCD00000..0xCCF80000`.
+The bridge reserves the pinned mainline DTB's RMTFS range
+`0xCCD00000..0xCCF80000` even if ABL disabled MPSS.
 A direct live `/reserved-memory` child with a valid size and without `reg`
 requests a dynamic allocation. The DXE summary counts assigned `reg` ranges
 and the FDT reservation table. `alloc-ranges` describes eligible placement.
@@ -77,6 +78,13 @@ The native model uses the reported range and rejects a page-sized gap in
 either input, as well as an overlapping fixed reservation. L2 labels the
 input that failed and reports the EFI descriptor index and the first
 uncovered address.
+
+The `920fa30` retest passed the initial L2 map check, the L4 RAM FAT check,
+and both L5 file digest checks. On adding the mainline DTB's reservations at
+L6, the map check flagged EFI descriptor 42 for overlap with the fixed RMTFS
+range. The bridge now keeps the original RMTFS memory descriptor reserved
+before constructing the EFI map. The L6 overlap check still runs on the actual
+map after loading the DTB.
 
 On a returned attempt, the shared handoff controller unloads any child,
 restores the previous DTB table/CRC and frees its DTB pages only after safe

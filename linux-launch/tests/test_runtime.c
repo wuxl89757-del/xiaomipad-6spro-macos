@@ -71,13 +71,23 @@ static void map_tests(void) {
   assert(!sheng_check_map(&e,&live,&linux_dt,map,1,&error));
   reset();
   map[0].Base=0xccd00000;
+  map[0].Length=0x280000;
   e.Regions[0].Base=0xccd00000;
+  e.Regions[0].Length=map[0].Length;
   live.ReservedCount=0;
   e.Header.ReservationCount=0;
   linux_dt.Reserved[0]=(SHENG_RANGE){0xccd00000,0xccf80000};
   linux_dt.ReservedCount=1;
   assert(!sheng_check_map(&e,&live,&linux_dt,map,1,&error));
-  /* actual rmtfs discrepancy */
+  assert(error.Code==ShengPolicyReservation && error.Base==0xccd00000 && error.End==0xccf80000);
+  e.Regions[0].MemoryType=0;
+  e.Regions[0].ResourceType=5;
+  map[0].Type=0;
+  e.Header.PreparedCount=2;
+  e.Header.TotalBytes=SHENG_MEMORY_HEADER_BYTES+e.Header.PreparedCount*SHENG_MEMORY_REGION_BYTES;
+  e.Regions[1]=(SHENG_MEMORY_REGION){0xccf80000,0x100000,0,7,0,1,0};
+  map[1]=(SHENG_EFI_REGION){0xccf80000,0x100000,8,7};
+  assert(sheng_check_map(&e,&live,&linux_dt,map,2,&error));
   reset();
   map[0].Base=e.Header.PackedBase;
   e.Regions[0].Base=map[0].Base;
