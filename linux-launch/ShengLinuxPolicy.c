@@ -234,11 +234,18 @@ int sheng_parse_fdt(const void *data,UINTN bytes,int live,SHENG_FDT_RANGES *out,
               return bad(error,ShengPolicyCount,depth,b,z);
           }
         } else if(d->ReservedChild&&d->Size) {
-          if(live||!ascii(d->Name,d->NameBytes,"linux,cma")||!d->Reusable||d->NoMap||
-             !ascii(d->Compatible,d->CompatibleBytes,"shared-dma-pool")||
-             !((d->SizeBytes==8&&be64(d->Size))||(d->SizeBytes==4&&be32(d->Size))))
-            return bad(error,ShengPolicyReservation,depth,at,0);
-          out->DynamicCmaCount++;
+          if(live) {
+            /* SEC counts assigned ranges. A size-only child requests a future
+             * allocation, and alloc-ranges is a placement constraint. */
+            if(!parent->ReservedRoot||d->SizeBytes!=8||!be64(d->Size)||(d->NoMap&&d->Reusable))
+              return bad(error,ShengPolicyReservation,depth,at,d->SizeBytes);
+          } else {
+            if(!ascii(d->Name,d->NameBytes,"linux,cma")||!d->Reusable||d->NoMap||
+               !ascii(d->Compatible,d->CompatibleBytes,"shared-dma-pool")||
+               !((d->SizeBytes==8&&be64(d->Size))||(d->SizeBytes==4&&be32(d->Size))))
+              return bad(error,ShengPolicyReservation,depth,at,0);
+            out->DynamicCmaCount++;
+          }
         }
       }
     } else if(token==9) {if(depth||!root||ended)return bad(error,ShengPolicyFdt,depth,at,0);

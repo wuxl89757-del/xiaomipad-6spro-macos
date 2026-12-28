@@ -116,13 +116,28 @@ UINTN z=strlen(name)+1;
   memcpy(fdt+at,p,n);
   at=(at+n+3)&~(UINTN)3;
   }
-static UINTN tree(int dynamic,int bad_cells) {
+enum fdt_reservation {
+  FixedReservation,
+  MainlineCma,
+  LiveDynamic,
+  LiveWrongSizeCells,
+  LiveZeroSize,
+  LiveIncompatibleFlags
+};
+static UINTN tree(enum fdt_reservation reservation, int bad_cells) {
   UINT8 cells[4],reg[32];
-  UINTN structbytes;
+  UINTN structure, structbytes;
+  int live_dynamic = reservation >= LiveDynamic;
   memset(fdt,0,sizeof fdt);
   memset(strings,0,sizeof strings);
   at=56;
   st=0;
+  if(live_dynamic) {
+    be64(fdt+40, 0x81000000);
+    be64(fdt+48, 0x40000);
+    at+=16;
+  }
+  structure=at;
   node("");
   be32(cells,bad_cells?1:2);
   prop("#address-cells",cells,4);
@@ -138,26 +153,42 @@ static UINTN tree(int dynamic,int bad_cells) {
   be32(cells,2);
   prop("#address-cells",cells,4);
   prop("#size-cells",cells,4);
-  node(dynamic?"linux,cma":"rmtfs-region@ccd00000");
-  if(dynamic){be64(reg,0x1000000);
-  prop("size",reg,8);
-  prop("compatible","shared-dma-pool",16);
-  prop("reusable",reg,0);
+  if(reservation!=MainlineCma) {
+    node("rmtfs-region@ccd00000");
+    be64(reg,0xccd00000);
+    be64(reg+8,0x280000);
+    prop("reg",reg,16);
+    prop("no-map",reg,0);
+    word(2);
   }
-  else{be64(reg,0xccd00000);
-  be64(reg+8,0x280000);
-  prop("reg",reg,16);
-  prop("no-map",reg,0);
+  if(reservation==MainlineCma) {
+    node("linux,cma");
+    be64(reg,0x1000000);
+    prop("size",reg,8);
+    prop("compatible","shared-dma-pool",16);
+    prop("reusable",reg,0);
+    word(2);
   }
-  word(2);
+  if(live_dynamic) {
+    UINT32 size_bytes = reservation==LiveWrongSizeCells ? 4 : 8;
+    node("vendor-dma-pool");
+    be64(reg,reservation==LiveZeroSize ? 0 : 0x800000);
+    prop("size",reg+8-size_bytes,size_bytes);
+    be64(reg,0xb0000000);
+    be64(reg+8,0x1000000);
+    prop("alloc-ranges",reg,16);
+    prop("no-map",reg,0);
+    if(reservation==LiveIncompatibleFlags)prop("reusable",reg,0);
+    word(2);
+  }
   word(2);
   word(2);
   word(9);
-  structbytes=at-56;
+  structbytes=at-structure;
   memcpy(fdt+at,strings,st);
   be32(fdt,0xd00dfeed);
   be32(fdt+4,(UINT32)(at+st));
-  be32(fdt+8,56);
+  be32(fdt+8,(UINT32)structure);
   be32(fdt+12,(UINT32)at);
   be32(fdt+16,40);
   be32(fdt+20,17);
@@ -167,35 +198,61 @@ static UINTN tree(int dynamic,int bad_cells) {
   return at+st;
 }
 static void fdt_tests(void) {
-  UINTN n=tree(0,0);
+  UINTN n=tree(FixedReservation,0);
   assert(sheng_parse_fdt(fdt,n,0,&linux_dt,&error));
   assert(linux_dt.ReservedCount==1 && linux_dt.Reserved[0].Base==0xccd00000);
   assert(sheng_parse_fdt(fdt,n,1,&live,&error));
   assert(live.BankCount==2);
   assert(!sheng_parse_fdt(fdt,n-1,0,&linux_dt,&error));
-  n=tree(1,0);
+  n=tree(MainlineCma,0);
   assert(sheng_parse_fdt(fdt,n,0,&linux_dt,&error));
   assert(linux_dt.DynamicCmaCount==1 && linux_dt.ReservedCount==0);
-  n=tree(0,1);
+  n=tree(FixedReservation,1);
   assert(!sheng_parse_fdt(fdt,n,0,&linux_dt,&error));
-  n=tree(0,0);
+  n=tree(FixedReservation,0);
   be32(fdt+36,0xffffffff);
   assert(!sheng_parse_fdt(fdt,n,0,&linux_dt,&error));
-  n=tree(0,0);
+  n=tree(FixedReservation,0);
   be64(fdt+40,SHENG_U64_MAX-4);
   be64(fdt+48,32);
   assert(!sheng_parse_fdt(fdt,n,0,&linux_dt,&error));
-  n=tree(0,0);
+  n=tree(FixedReservation,0);
   fdt[56]=0xff;
   assert(!sheng_parse_fdt(fdt,n,0,&linux_dt,&error));
   /* Reservation-table capacity is exercised in the actual byte parser. */
-  n=tree(0,0);
+  n=tree(FixedReservation,0);
   { UINT32 old_strings=((UINT32)fdt[12]<<24)|((UINT32)fdt[13]<<16)|((UINT32)fdt[14]<<8)|fdt[15];UINTN i;
     memmove(fdt+56+129*16,fdt+56,n-56);
     memset(fdt+40,0,129*16+16);
     for(i=0;i<129;i++){be64(fdt+40+i*16,0x100000+i*4096);be64(fdt+48+i*16,4096);}
     be32(fdt+8,56+129*16);be32(fdt+12,old_strings+129*16);be32(fdt+4,(UINT32)(n+129*16));
     assert(!sheng_parse_fdt(fdt,n+129*16,0,&linux_dt,&error));assert(error.Code==ShengPolicyCount);
+  }
+}
+static void fdt_live_request_tests(void) {
+  static const enum fdt_reservation malformed[] = {LiveWrongSizeCells, LiveZeroSize, LiveIncompatibleFlags};
+  UINTN n;
+  reset();
+  n=tree(LiveDynamic,0);
+  assert(sheng_parse_fdt(fdt,n,1,&live,&error));
+  assert(live.ReservedCount==2 && live.DynamicCmaCount==0);
+  assert(live.Reserved[0].Base==0x81000000 && live.Reserved[0].End==0x81040000);
+  assert(live.Reserved[1].Base==0xccd00000 && live.Reserved[1].End==0xccf80000);
+  e.Header.ReservationCount=live.ReservedCount;
+  /* The EFI region is inside alloc-ranges, which does not assign that memory. */
+  assert(sheng_check_map(&e,&live,&linux_dt,map,1,&error));
+  for(UINTN i=0;i<live.ReservedCount;i++) {
+    map[0].Base=live.Reserved[i].Base;
+    e.Regions[0].Base=map[0].Base;
+    assert(!sheng_check_map(&e,&live,&linux_dt,map,1,&error));
+    assert(error.Code==ShengPolicyReservation);
+  }
+  assert(!sheng_parse_fdt(fdt,n,0,&linux_dt,&error));
+  assert(error.Code==ShengPolicyReservation);
+  for(UINTN i=0;i<sizeof malformed/sizeof malformed[0];i++) {
+    n=tree(malformed[i],0);
+    assert(!sheng_parse_fdt(fdt,n,1,&live,&error));
+    assert(error.Code==ShengPolicyReservation);
   }
 }
 static int phase,free_tree,freed_exit,loads,starts,unloads,no_child;
@@ -374,6 +431,7 @@ int main(int argc,char **argv){
   evidence_tests();
   map_tests();
   fdt_tests();
+  fdt_live_request_tests();
   handoff_tests();
   stream_tests();
   interfaces_tests();

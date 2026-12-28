@@ -20,8 +20,11 @@ library getter cannot qualify it. Runtime rejects missing/duplicate/fallback or
 inconsistent evidence, reparses actual original-x0 FDT bytes, and checks every
 Linux-usable WB EFI descriptor against live banks, prepared usable source
 regions, live/mainline fixed reservations, source hardware cuts and boot inputs.
-This includes the potentially reclaimed rmtfs region0xCCD00000..0xCCF80000.
-Size-only reusable linux,cma is left to Linux; no physical CMA address is guessed.
+This includes the potentially reclaimed rmtfs region `0xCCD00000..0xCCF80000`.
+A direct live `/reserved-memory` child with a valid size and without `reg`
+requests a dynamic allocation. The DXE summary counts assigned `reg` ranges
+and the FDT reservation table. `alloc-ranges` describes eligible placement.
+The separate mainline FDT policy allows the pinned reusable `linux,cma` request.
 
 The launcher binds pinned GraphicsConsole on the exact SimpleFb GOP vendor
 device path, checks the physical framebuffer/mode/stride did not change,
@@ -45,6 +48,10 @@ Block I/O registration. The launcher stopped at L1 with `Compromised Data`.
 The updated L1 output shows HOB count and size, the exact unmapped input, the
 live FDT parser's policy code and index, the DXE and SEC FDT counts, or the
 mailbox span. EFI memory map failures report L2 with the failing operation.
+The `c0cf87b` retest reached the live FDT parser and reported code 6 at depth 2
+and offset `0x1880`. This identified a direct reserved-memory child containing
+`size` without `reg`. The native fixture covers this ABL geometry together
+with a fixed `reg` node and a reservation-table entry.
 
 On a returned attempt, the shared handoff controller unloads any child,
 restores the previous DTB table/CRC and frees its DTB pages only after safe
